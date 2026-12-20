@@ -1,0 +1,18 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+data/polars/_xfoil_work/
+.venv/
+*.egg-info/
+
+# Raw XFOIL solver output (per docs: kept on disk, separated from processed/, but
+# regenerable via scripts/run_milestone2_dataset.py -- not version-controlled since it's
+# effectively a build artifact and can be large, especially failed-convergence stdout).
+data/polars/raw/
+data/polars/_repro_check/
+data/polars/*.polar
+:*.bl
+
+# Claude Code session-local state, not project content
+.claude/
+.DS_Store

@@ -96,10 +96,9 @@ python aerodynamic_analysis/validate.py 0012
 ## Requirements
 
 - Python 3, numpy, pandas, matplotlib
-- A compiled XFOIL binary for anything touching `aerodynamic_analysis`
-  -- path is set in `aerodynamic_analysis/xfoil_runner.py`
-  (`XFOIL_BIN`). Geometry generation and analysis (`geometry_generator`,
-  `geometry_analysis`, `airfoil_database`) don't need XFOIL at all.
+- For aerodynamic analysis, install a compiled `xfoil` executable on
+  `PATH` or set `XFOIL_BIN` to its absolute path. Geometry and database
+  operations work without XFOIL.
 
 ## Notes
 

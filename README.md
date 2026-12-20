@@ -1,36 +1,108 @@
 # Aerodynamics
 
-A collection of aerodynamics projects spanning classical potential-flow
-theory, lifting-line theory, and a full airfoil geometry/analysis
-pipeline built around XFOIL.
+These studies connect potential flow and lifting-line theory with airfoil design, boundary layers and wing performance. The notebooks work through the equations. The Python studies compare design choices and keep the figures alongside the calculations.
 
-## Projects
+## Project directory
 
-### [Formation Flight](Formation%20Flight/)
-Prandtl Lifting-Line Theory study of two-aircraft formation flight — an
-Airbus A320 leader and a trailer surfing its rolled-up wake —
-quantifying the induced-drag benefit before and after trimming out the
-induced rolling moment. Course project, LMECA2323 (UCLouvain).
+| Folder | Focus | Report or results |
+| --- | --- | --- |
+| [Formation Flight](Formation%20Flight/) | Wake interaction, roll trim and drag | [Flight report](Formation%20Flight/Report/Formation%20Flight%20Report.pdf) |
+| [Thin Airfoil Theory](Thin%20Airfoil%20Theory/) | Camber, lift and pitching moment | [Notebook](Thin%20Airfoil%20Theory/Thin%20Airfoil%20Theory.ipynb) |
+| [Airfoil Design & Analysis](Airfoil%20Design%20%26%20Analysis/) | Geometry and XFOIL polars | [Polar comparison](Airfoil%20Design%20%26%20Analysis/Comparisons/NACA0012_vs_NACA2412_vs_SC20714/polar_Re1000000.png) |
+| [UAV airfoil selection](UAV%20airfoil%20selection/) | Cruise efficiency and low-speed performance | [Selection report](UAV%20airfoil%20selection/results/milestone4_final_selection_report.md) |
+| [Boundary layer transition](Boundary%20layer%20transition/) | Laminar separation and drag sensitivity | [Results](Boundary%20layer%20transition/RESULTS.md) |
+| [Delta wing vortex lift](Delta%20wing%20vortex%20lift/) | Attached flow and vortex lift | [Results](Delta%20wing%20vortex%20lift/RESULTS.md) |
+| [Flow around Cylinder](Flow%20around%20Cylinder/) | Circulation and lift in potential flow | [Notebook](Flow%20around%20Cylinder/Flow%20around%20Cylinder.ipynb) |
+| [MCP tools](MCP%20tools/) | Airfoil analysis and LaTeX reports | [Tool guide](MCP%20tools/README.md) |
 
-### [Thin Airfoil Theory](Thin%20Airfoil%20Theory/)
-Glauert's thin airfoil theory (Fourier-series camber-line solution) and
-a linear-strength vortex panel method, applied to the NACA 2412 airfoil
-and validated against textbook zero-lift angle and quarter-chord moment.
+## Studies
 
-### [Airfoil Design & Analysis](Airfoil%20Design%20%26%20Analysis/)
-A Python pipeline for generating airfoil geometry (NACA 4/5-digit,
-`.dat` import), analyzing it geometrically and aerodynamically (via a
-custom XFOIL wrapper), and comparing multiple airfoils side by side.
-Verified end-to-end against a live XFOIL binary, including captured
-stall, for NACA 0012, NACA 2412, and NASA SC(2)-0714.
+### Formation flight
 
-### [Flow around Cylinder](Flow%20around%20Cylinder/)
-Classical potential flow past a circular cylinder: uniform flow +
-doublet, then a point vortex for circulation and lift (Magnus effect).
-Validated against d'Alembert's paradox and the Kutta-Joukowski theorem.
+A lifting-line model follows two identical aircraft in formation. The trailing aircraft uses the upwash from the leader’s wake. An aileron deflection of −0.54° brings the rolling moment close to zero, while the model still predicts **5.1% less total drag** for the trailing aircraft than for the leader.
 
-## Skills
+<p align="center">
+  <a href="Formation%20Flight/Figures/extracted/trailer_span_loading_trim_vs_untrim.png"><img src="Formation%20Flight/Figures/extracted/trailer_span_loading_trim_vs_untrim.png" width="680" alt="Span loading on the trailing wing before and after aileron trim."></a>
+  <br>
+  <em>The change in loading across the span offsets the rolling moment from the wake.</em>
+</p>
 
-See [SKILLS.md](SKILLS.md) for a breakdown of the aerodynamics theory,
-numerical methods, and software engineering demonstrated across these
-projects.
+[Notebook](Formation%20Flight/Formation%20Flight.ipynb) · [Report](Formation%20Flight/Report/Formation%20Flight%20Report.pdf) · [Leader and trailer](Formation%20Flight/Figures/extracted/leader_vs_trailer_span_loading.png)
+
+### Thin airfoil theory
+
+For the NACA 2412, the thin airfoil calculation gives a zero-lift angle of **−2.06°**. At 5° incidence it predicts a lift coefficient of 0.775. A vortex panel model that retains the section thickness gives 0.851.
+
+<p align="center">
+  <a href="Thin%20Airfoil%20Theory/pressure.png"><img src="Thin%20Airfoil%20Theory/pressure.png" width="680" alt="Pressure coefficient along both surfaces of the NACA 2412."></a>
+  <br>
+  <em>The panel calculation resolves the pressure difference across the section.</em>
+</p>
+
+[Section coordinates](Thin%20Airfoil%20Theory/Geometry.xlsx) · [Method and checks](Thin%20Airfoil%20Theory/README.md)
+
+### Airfoil geometry and performance
+
+The Python workflow generates or imports a section, measures its geometry and passes the same coordinates to XFOIL. The comparison uses NACA 0012, NACA 2412 and NASA SC(2)-0714 at a Reynolds number of one million.
+
+<p align="center">
+  <a href="Airfoil%20Design%20%26%20Analysis/Comparisons/NACA0012_vs_NACA2412_vs_SC20714/polar_Re1000000.png"><img src="Airfoil%20Design%20%26%20Analysis/Comparisons/NACA0012_vs_NACA2412_vs_SC20714/polar_Re1000000.png" width="680" alt="XFOIL predictions for three airfoil sections at the same Reynolds number."></a>
+  <br>
+  <em>A common Reynolds number makes it easier to compare the three sections.</em>
+</p>
+
+[Geometry](Airfoil%20Design%20%26%20Analysis/Comparisons/NACA0012_vs_NACA2412_vs_SC20714/geometry_comparison.png) · [Comparison script](Airfoil%20Design%20%26%20Analysis/compare_airfoils.py) · [XFOIL wrapper](Airfoil%20Design%20%26%20Analysis/aerodynamic_analysis/)
+
+### Airfoil choice for a small aircraft
+
+SD7037 gave the best cruise performance in this four-section comparison. Its estimated wing-only lift-to-drag ratio was **26.6**. The choice depends on accepting a higher low-speed operating point because the original target fell just below the estimated stall speed.
+
+<p align="center">
+  <a href="UAV%20airfoil%20selection/results/figures/m4_sd7037_vs_s1223_trade.png"><img src="UAV%20airfoil%20selection/results/figures/m4_sd7037_vs_s1223_trade.png" width="680" alt="Cruise and low-speed performance of SD7037 and S1223."></a>
+  <br>
+  <em>The section with the strongest low-speed performance carries a drag penalty at cruise.</em>
+</p>
+
+[Data](UAV%20airfoil%20selection/data/processed/) · [Scorecard](UAV%20airfoil%20selection/results/milestone3_corrected_report.md) · [Finite-wing analysis](UAV%20airfoil%20selection/scripts/run_milestone4_final_selection.py)
+
+### Boundary layer transition
+
+For an illustrative sailplane section, the model predicts laminar separation at **43.1% of the chord**. Disturbance growth remains below every transition threshold tested before that point. The imposed velocity profile is synthetic.
+
+<p align="center">
+  <a href="Boundary%20layer%20transition/figures/n_factor_growth.png"><img src="Boundary%20layer%20transition/figures/n_factor_growth.png" width="680" alt="Disturbance amplification along the model sailplane section."></a>
+  <br>
+  <em>The calculated amplification reaches 3.84 at separation, below the lowest threshold of 9.</em>
+</p>
+
+[Assumptions](Boundary%20layer%20transition/DESIGN.md) · [Sensitivity plots](Boundary%20layer%20transition/figures/) · [Verification](Boundary%20layer%20transition/VERIFICATION.md)
+
+### Vortex lift on a delta wing
+
+A reduced-order model separates attached-flow lift from the contribution of leading-edge vortices on a 65° delta wing. The vortex share of total modelled lift rises from **16.4% to 26.6%** as incidence increases from 10° to 20° in the baseline case.
+
+<p align="center">
+  <a href="Delta%20wing%20vortex%20lift/figures/vortex_lift_decomposition.png"><img src="Delta%20wing%20vortex%20lift/figures/vortex_lift_decomposition.png" width="680" alt="Attached-flow and vortex contributions to lift as incidence changes."></a>
+  <br>
+  <em>The vortex contribution grows faster than the attached-flow contribution over this range.</em>
+</p>
+
+[Model](Delta%20wing%20vortex%20lift/DESIGN.md) · [Breakdown sensitivity](Delta%20wing%20vortex%20lift/figures/lift_with_breakdown.png) · [Checks](Delta%20wing%20vortex%20lift/VERIFICATION.md)
+
+### Potential flow around a cylinder
+
+Adding circulation moves the stagnation points and produces lift. The integrated drag coefficient stays below 10⁻¹⁰ in magnitude, illustrating why an inviscid model cannot explain wake drag.
+
+[Force integration](Flow%20around%20Cylinder/Flow%20around%20Cylinder.ipynb) · [Analytical checks](Flow%20around%20Cylinder/README.md)
+
+### Analysis and reporting tools
+
+Two Model Context Protocol servers expose the airfoil workflow and report generation. The airfoil server calls XFOIL through the Python analysis code. The report server compiles equations, figures and tables into a PDF.
+
+[Airfoil tools](MCP%20tools/airfoil_mcp/README.md) · [Report tools](MCP%20tools/latex_report_mcp/README.md)
+
+## Running the studies
+
+Open each notebook from its own folder. The [airfoil pipeline](Airfoil%20Design%20%26%20Analysis/README.md) uses `python get_airfoil.py 2412 1000000` for the NACA 2412 example. The aerodynamic calculations require XFOIL. The [UAV study](UAV%20airfoil%20selection/README.md) can repeat the selection from saved polars. The [transition](Boundary%20layer%20transition/README.md) and [delta wing](Delta%20wing%20vortex%20lift/README.md) folders have separate environments and tests.
+
+Each project keeps its own test instructions. Workflow files inside study folders document the original checks. GitHub Actions does not run them from those nested folders.

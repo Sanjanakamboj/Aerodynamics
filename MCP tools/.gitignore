@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# macOS
+.DS_Store
+
+# Generated report output
+latex_reports/
+
+# Generated airfoil plot output
+airfoil_mcp_output/
+
+# LaTeX scratch
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk

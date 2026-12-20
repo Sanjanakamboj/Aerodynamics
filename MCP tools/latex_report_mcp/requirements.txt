@@ -1,0 +1,4 @@
+mcp[cli]>=1.2
+pydantic>=2.0
+# Plus a TeX toolchain on PATH: latexmk (preferred) or pdflatex.
+# On macOS: install MacTeX or BasicTeX (`brew install --cask mactex-no-gui`).

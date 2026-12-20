@@ -23,6 +23,7 @@ coordinate files that aren't in the database.
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
@@ -38,7 +39,7 @@ import pandas as pd
 # (confirmed: divergence inside the boundary-layer Newton solve in xbl.f).
 # Rebuilding from the same Debian source tree with -fdefault-real-8
 # (double precision) eliminates the crash entirely. See README for build steps.
-XFOIL_BIN = "/Users/sanju/xfoil/build/src/xfoil"
+XFOIL_BIN = os.environ.get("XFOIL_BIN") or "xfoil"
 
 # get_airfoil.py lives at the project root, one level up from this package.
 # Add it to sys.path so this module is importable regardless of the

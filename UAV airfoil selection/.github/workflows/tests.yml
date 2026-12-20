@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Run tests
+        # The xfoil binary is not installed on this runner, so the 3
+        # xfoil_runner integration tests auto-skip (see their
+        # pytest.mark.skipif in tests/test_xfoil_runner.py); the other 32
+        # unit tests (geometry/parsing/metrics/validity/finite_wing) run and
+        # must pass.
+        run: pytest tests/ -v

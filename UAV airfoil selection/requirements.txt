@@ -1,0 +1,11 @@
+numpy>=1.26
+scipy>=1.11
+pandas>=2.0
+# Pinned exactly: matplotlib's text/font rendering changes subtly between minor
+# versions, which changes generated PNG figures pixel-for-pixel (confirmed via a
+# fresh-environment reproducibility check -- underlying numeric/CSV outputs were
+# byte-identical across matplotlib 3.10.9 vs 3.11.1, only rendered figures differed).
+# Pin exactly to reproduce this repo's committed figures pixel-for-pixel.
+matplotlib==3.10.9
+pytest>=7.4
+tabulate>=0.9

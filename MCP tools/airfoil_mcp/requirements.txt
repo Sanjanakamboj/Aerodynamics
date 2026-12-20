@@ -1,0 +1,7 @@
+mcp[cli]>=1.2
+pydantic>=2.0
+numpy
+pandas
+matplotlib
+# The server uses the bundled Airfoil Design & Analysis project.
+# Polar and pressure calculations also need a compiled XFoil binary.
