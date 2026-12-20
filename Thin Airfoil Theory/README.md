@@ -2,6 +2,12 @@
 
 Glauert's thin airfoil theory (Fourier-series camber-line solution) and a linear-strength vortex panel method, applied to the NACA 2412 airfoil and validated against a symmetric NACA 0012 baseline.
 
+<p align="center">
+  <a href="pressure.png"><img src="pressure.png" width="710" alt="Pressure coefficient along the upper and lower surfaces of the NACA 2412."></a>
+  <br>
+  <em>The panel method resolves the pressure on each surface. The area between the curves gives the normal force coefficient.</em>
+</p>
+
 ## Contents
 
 - **Geometry** — imports digitized NACA 2412 coordinates from `Geometry.xlsx` and extracts the mean camber line; also generates arbitrary NACA 4-digit sections analytically.

@@ -7,6 +7,12 @@ analysis. It's a thin MCP layer over
 airfoil's geometry, a polar sweep, a pressure distribution, or a comparison
 between airfoils.
 
+<p align="center">
+  <a href="../../Airfoil%20Design%20%26%20Analysis/Comparisons/NACA0012_vs_NACA2412_vs_SC20714/geometry_comparison.png"><img src="../../Airfoil%20Design%20%26%20Analysis/Comparisons/NACA0012_vs_NACA2412_vs_SC20714/geometry_comparison.png" width="710" alt="NACA 0012, NACA 2412 and NASA SC(2)-0714 airfoil profiles on a common chord."></a>
+  <br>
+  <em>The underlying airfoil library compares section geometry before a polar sweep. Geometry comparisons work without XFOIL.</em>
+</p>
+
 ## Requirements
 
 - Python: `pip install -r requirements.txt` (`mcp[cli]`, `pydantic`, `numpy`,

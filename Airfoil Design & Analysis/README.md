@@ -4,6 +4,12 @@ A Python pipeline for generating airfoil geometry, analyzing it (both
 geometrically and aerodynamically via XFOIL), and comparing multiple
 airfoils side by side.
 
+<p align="center">
+  <a href="Comparisons/NACA0012_vs_NACA2412_vs_SC20714/polar_Re1000000.png"><img src="Comparisons/NACA0012_vs_NACA2412_vs_SC20714/polar_Re1000000.png" width="710" alt="XFOIL polars for NACA 0012, NACA 2412 and NASA SC(2)-0714."></a>
+  <br>
+  <em>All three sections use the same Reynolds number of one million. Compare drag at the same lift coefficient to see the cost of producing lift.</em>
+</p>
+
 ## Overview
 
 `get_airfoil("2412")` is the core entry point. It checks the local

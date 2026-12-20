@@ -2,6 +2,12 @@
 
 Classical inviscid, incompressible potential flow past a circular cylinder: uniform flow superposed with a doublet (non-lifting case), then a point vortex added to model circulation and lift (the Magnus effect). Validated against two textbook results: d'Alembert's paradox (zero drag) and the Kutta-Joukowski theorem ($L' = \rho U_\infty \Gamma$).
 
+<p align="center">
+  <a href="surface-pressure.svg"><img src="surface-pressure.svg" width="710" alt="Pressure coefficient reaches −3 at 90° and 270° and +1 at the two stagnation points."></a>
+  <br>
+  <em>The notebook’s zero-circulation solution gives equal pressure on the front and rear halves. Their drag contributions cancel.</em>
+</p>
+
 ## Contents
 
 - **Non-lifting flow** — uniform flow + doublet superposition, closed-form streamlines and surface velocity.
@@ -24,6 +30,7 @@ Classical inviscid, incompressible potential flow past a circular cylinder: unif
 
 ```
 .
+├── surface-pressure.svg         # Analytical pressure distribution
 └── Flow around Cylinder.ipynb   # Full analysis, runs top-to-bottom
 ```
 
@@ -38,4 +45,4 @@ Run with Jupyter (`jupyter notebook "Flow around Cylinder.ipynb"`) or any compat
 
 ## Related work
 
-For the viscous counterpart — boundary-layer separation, wake formation, vortex shedding, and the real (nonzero) drag this potential-flow treatment cannot predict — see `CFD/CFD Basics/cylinder_cfd/main.ipynb`, a from-scratch unsteady Navier-Stokes solver for the same geometry.
+The [viscous cylinder study](https://github.com/Sanjanakamboj/CFD/tree/main/Flow%20past%20cylinder) follows the separated wake and vortex shedding that potential flow leaves out.

@@ -4,6 +4,12 @@ A standalone MCP server that turns a structured report description into a
 compiled **PDF** via LaTeX. Point any MCP client (Claude Code, Claude Desktop)
 at it, hand it sections, and get back a PDF path.
 
+<p align="center">
+  <a href="report-workflow.svg"><img src="report-workflow.svg" width="810" alt="The report server can build a document from structured sections or compile supplied LaTeX."></a>
+  <br>
+  <em>Use write_report for structured inputs and compile_latex when you already have the source.</em>
+</p>
+
 ## Requirements
 
 - Python: `pip install -r requirements.txt` (`mcp[cli]`, `pydantic`).

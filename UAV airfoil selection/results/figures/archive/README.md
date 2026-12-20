@@ -16,6 +16,12 @@ Kept here (not deleted) for transparency about the correction itself — see
 the full before/after audit. Do not use these for the project's conclusions; they are
 retained as a record of what was corrected and why.
 
+<p align="center">
+  <a href="../m3_corrected_ld_vs_cl.png"><img src="../m3_corrected_ld_vs_cl.png" width="710" alt="Corrected comparison of lift-to-drag ratio over the operating range for four airfoils."></a>
+  <br>
+  <em>Current comparison from the corrected analysis. The table below maps each archived plot to the figure that replaces it.</em>
+</p>
+
 | Archived file | Superseded by |
 |---|---|
 | `m3_drag_polar_comparison.png` | `../m3_corrected_drag_polar_comparison.png` |

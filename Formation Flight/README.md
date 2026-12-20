@@ -5,6 +5,12 @@ Prandtl Lifting-Line Theory (PLLT) study of two-aircraft formation flight: a **l
 Course: LMECA2323 - Aerodynamics of External Flow, UCLouvain (EPL).
 Teachers: G. Winckelmans, J.-B. Crismer. Student: Sanjana Rani.
 
+<p align="center">
+  <a href="Figures/extracted/trailer_span_loading_trim_vs_untrim.png"><img src="Figures/extracted/trailer_span_loading_trim_vs_untrim.png" width="710" alt="Span loading on the trailing aircraft before and after aileron trim."></a>
+  <br>
+  <em>A −0.54° aileron deflection redistributes the load across the wing and brings the rolling moment close to zero.</em>
+</p>
+
 ## Problem
 
 Two identical aircraft (Airbus A320, cruise at 11,000 m) are modeled as straight, untwisted, linearly-tapered lifting lines (2D lift-curve slope $a_0 = 2\pi$). The leader's wake rolls up far downstream into a two-vortex system (2VS) of circulation $\pm\Gamma_0$ and spacing $b_0$, represented with the Burnham-Hallock vortex core model. The trailer flies at the vortex-center altitude, offset from the port vortex, and experiences the resulting non-uniform upwash.

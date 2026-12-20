@@ -2,6 +2,12 @@
 
 A collection of [Model Context Protocol](https://modelcontextprotocol.io) servers.
 
+<p align="center">
+  <a href="servers.svg"><img src="servers.svg" width="810" alt="The airfoil server returns geometry and aerodynamic results. The LaTeX server turns supplied material into a report."></a>
+  <br>
+  <em>The servers run independently. To include a plot in a report, pass its file path to the report server.</em>
+</p>
+
 ## Servers
 
 ### [`latex_report_mcp/`](latex_report_mcp/)

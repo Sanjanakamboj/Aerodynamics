@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="930" height="298" viewBox="0 0 930 298" role="img" aria-labelledby="title desc">
+<title id="title">Two tools for an engineering study</title>
+<desc id="desc">Independent servers calculate airfoil performance or compile reports.</desc>
+<rect width="930" height="298" rx="15" fill="#f6f9fc"/>
+<g font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+<text x="30" y="41" font-size="24" fill="#143650" font-weight="bold" text-anchor="start">Two tools for an engineering study</text>
+<rect x="26" y="67" rx="10" width="260" height="88" fill="#ffffff" stroke="#22588b" stroke-width="1.5"/>
+<text x="156" y="103" font-size="19" font-weight="700" fill="#22588b">Airfoil inputs</text>
+<text x="156" y="129" font-size="15" fill="#324959">Section codes and flow conditions</text>
+<path d="M295 111h28m-8 -8 8 8-8 8" fill="none" stroke="#22588b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="335" y="67" rx="10" width="260" height="88" fill="#22588b" stroke="#22588b" stroke-width="1.5"/>
+<text x="465" y="103" font-size="19" font-weight="700" fill="#ffffff">Airfoil server</text>
+<text x="465" y="129" font-size="15" fill="#ffffff">Geometry tools and XFOIL</text>
+<path d="M604 111h28m-8 -8 8 8-8 8" fill="none" stroke="#22588b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="644" y="67" rx="10" width="260" height="88" fill="#ffffff" stroke="#22588b" stroke-width="1.5"/>
+<text x="774" y="103" font-size="19" font-weight="700" fill="#22588b">Analysis output</text>
+<text x="774" y="129" font-size="15" fill="#324959">Coordinates, polars and plots</text>
+<rect x="26" y="177" rx="10" width="260" height="88" fill="#ffffff" stroke="#096c67" stroke-width="1.5"/>
+<text x="156" y="213" font-size="19" font-weight="700" fill="#096c67">Report inputs</text>
+<text x="156" y="239" font-size="15" fill="#324959">Text, equations, tables and plots</text>
+<path d="M295 221h28m-8 -8 8 8-8 8" fill="none" stroke="#096c67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="335" y="177" rx="10" width="260" height="88" fill="#096c67" stroke="#096c67" stroke-width="1.5"/>
+<text x="465" y="213" font-size="19" font-weight="700" fill="#ffffff">Report server</text>
+<text x="465" y="239" font-size="15" fill="#ffffff">LaTeX typesetting</text>
+<path d="M604 221h28m-8 -8 8 8-8 8" fill="none" stroke="#096c67" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="644" y="177" rx="10" width="260" height="88" fill="#ffffff" stroke="#096c67" stroke-width="1.5"/>
+<text x="774" y="213" font-size="19" font-weight="700" fill="#096c67">Report output</text>
+<text x="774" y="239" font-size="15" fill="#324959">TeX source and compiled PDF</text>
+</g>
+</svg>

@@ -16,6 +16,12 @@ here is, or substitutes for, a CFD/RANS solution, an experimentally
 validated transition or drag prediction, a stall angle, a "safe"
 operating envelope, or a complete/certified airfoil drag polar.
 
+<p align="center">
+  <a href="figures/n_factor_growth.png"><img src="figures/n_factor_growth.png" width="710" alt="Amplification factor along the model sailplane section up to laminar separation."></a>
+  <br>
+  <em>The amplification factor reaches 3.84 at separation, below the lowest transition threshold of 9. The assumed velocity profile determines where this comparison ends.</em>
+</p>
+
 ## Engineering question
 
 Starting from a representative sailplane wing-section operating point,

@@ -14,6 +14,12 @@ model a real aircraft, and does not perform a complete-aircraft stability
 analysis. See [Limitations](#limitations) before using any number here for
 anything beyond illustration.
 
+<p align="center">
+  <a href="figures/vortex_lift_decomposition.png"><img src="figures/vortex_lift_decomposition.png" width="710" alt="Attached and vortex lift contributions as the angle of attack increases."></a>
+  <br>
+  <em>In the baseline model, vortices supply 16.4% of total lift at 10° incidence and 26.6% at 20°.</em>
+</p>
+
 ## Engineering objective
 
 > How much does the nonlinear, Polhamus-style leading-edge vortex change
