@@ -31,10 +31,13 @@ class OptimizationConfig:
     seed: int = 42
 
     def validate(self):
-        if self.mode not in {"grid", "de", "both"}:
-            raise ValueError("Choose grid, de or both")
+        if self.mode not in {"grid", "de", "both", "cst"}:
+            raise ValueError("Choose grid, de, both or cst")
         code = self.baseline
-        if not (
+        if self.mode == "cst":
+            if code != "DE216":
+                raise ValueError("CST compares against DE216")
+        elif not (
             len(code) == 4
             and code.isascii()
             and code.isdigit()
@@ -56,7 +59,7 @@ class OptimizationConfig:
             raise ValueError("Reynolds number, generations and seed must be integers")
         if not 0.06 <= self.t_min <= self.t_max <= 0.24:
             raise ValueError("Require 0.06 <= t_min <= t_max <= 0.24")
-        if self.mode != "de" and not default_grid_candidates(self.t_min, self.t_max):
+        if self.mode in {"grid", "both"} and not default_grid_candidates(self.t_min, self.t_max):
             raise ValueError("Grid needs at least one whole percentage thickness. Try de mode.")
 
 
@@ -156,6 +159,11 @@ def run_optimization(cfg, output_dir, polar_runner=None):
         raise ValueError(f"Choose an empty --output-dir to avoid mixing runs in {out}")
     out.mkdir(parents=True, exist_ok=True)
     runner = polar_runner or run_polar
+    if cfg.mode == "cst":
+        from .cst import run_cst_optimization
+
+        return run_cst_optimization(cfg, out, runner)
+
     history, polars = [], {}
     pools = {"grid": {}, "de": {}}
     cache = {}
@@ -283,5 +291,9 @@ def run_optimization(cfg, output_dir, polar_runner=None):
             "feasible_de": len(pools["de"]),
         },
     }
-    write_results(out, summary, pd.DataFrame(history), polars, baseline)
+    chosen = Design(*(winner[k] for k in Design._fields)) if winner else None
+    write_results(
+        out, summary, pd.DataFrame(history), ref, polars.get(baseline[:3]),
+        chosen.geometry() if chosen else None, polars.get(chosen[:3]) if chosen else None,
+    )
     return summary

@@ -9,12 +9,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Search method (grid, differential evolution or both)
+        description: Search method (NACA grid, DE, both or CST refinement)
         type: choice
-        options: [both, grid, de]
+        options: [both, grid, de, cst]
         default: both
       baseline:
-        description: Four-digit NACA baseline (keep leading zeros)
+        description: Four-digit NACA baseline (CST automatically compares with DE 216 when left at 2412)
         type: string
         default: '2412'
       reynolds:
@@ -101,6 +101,9 @@ jobs:
             --reynolds="$OPT_REYNOLDS" --mach="$OPT_MACH" --target-cl="$OPT_TARGET_CL" \
             --max-abs-cm="$OPT_MAX_ABS_CM" --t-min="$OPT_T_MIN" --t-max="$OPT_T_MAX" \
             --de-maxiter="$OPT_DE_MAXITER" --seed="$OPT_SEED"
+      - name: Test one generation of CST refinement
+        if: github.event_name == 'pull_request'
+        run: python optimize_airfoil.py --mode cst --de-maxiter 1 --output-dir cst_smoke
       - name: Display optimization summary
         if: always()
         run: |
