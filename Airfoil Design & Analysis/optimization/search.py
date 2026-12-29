@@ -16,8 +16,23 @@ from geometry_generator import generate_naca4, generate_parametric
 
 from .reporting import write_results
 
-FIXED_BASELINES = {"cst": "DE216", "multipoint": "CST638"}
+FIXED_BASELINES = {"cst": "DE216", "multipoint": "CST638", "robust": "MP1227"}
 SEARCH_MODES = ("grid", "de", "both", *FIXED_BASELINES)
+RE_BOUNDS = (10_000, 10_000_000)
+
+
+def reynolds_grid(center: int) -> tuple[int, ...]:
+    """Vary Reynolds number at fixed Mach, rounding each setting to an integer."""
+    if (
+        isinstance(center, bool)
+        or not isinstance(center, int)
+        or not RE_BOUNDS[0] <= center <= RE_BOUNDS[1]
+    ):
+        raise ValueError("Expected an integer Reynolds number within the solver range")
+    grid = tuple(round(center * factor) for factor in (0.75, 1.0, 1.25))
+    if grid[0] < RE_BOUNDS[0] or grid[-1] > RE_BOUNDS[1]:
+        raise ValueError(f"Reynolds numbers {grid} must all fall within {RE_BOUNDS}")
+    return grid
 
 
 @dataclass(frozen=True)
@@ -48,12 +63,14 @@ class OptimizationConfig:
             and (code[0] == "0") == (code[1] == "0")
             and 6 <= int(code[2:]) <= 24
         ):
-            raise ValueError("Use a four-digit NACA baseline with 6–24% thickness, e.g. 2412 or 0012")
+            raise ValueError(
+                "Use a four-digit NACA baseline with 6–24% thickness, e.g. 2412 or 0012"
+            )
         # Keep all five multipoint targets within the single-point lift range.
-        multipoint = self.mode == "multipoint"
+        multipoint = self.mode in ("multipoint", "robust")
         cl_min, cl_max = (0.15, 1.40) if multipoint else (0.05, 1.5)
         for key, lo, hi in [
-            ("reynolds", 10_000, 10_000_000),
+            ("reynolds", *RE_BOUNDS),
             ("mach", 0, 0.3),
             ("target_cl", cl_min, cl_max),
             ("max_abs_cm", 0.01, 0.5),
@@ -64,6 +81,8 @@ class OptimizationConfig:
                 raise ValueError(f"{key} must be between {lo} and {hi}")
         if not all(isinstance(x, int) for x in (self.reynolds, self.de_maxiter, self.seed)):
             raise ValueError("Reynolds number, generations and seed must be integers")
+        if self.mode == "robust":
+            reynolds_grid(self.reynolds)
         if not 0.06 <= self.t_min <= self.t_max <= 0.24:
             raise ValueError("Require 0.06 <= t_min <= t_max <= 0.24")
         if self.mode in {"grid", "both"} and not default_grid_candidates(self.t_min, self.t_max):
@@ -166,7 +185,7 @@ def run_optimization(cfg, output_dir, polar_runner=None):
         raise ValueError(f"Choose an empty --output-dir to avoid mixing runs in {out}")
     out.mkdir(parents=True, exist_ok=True)
     runner = polar_runner or run_polar
-    if cfg.mode == "multipoint":
+    if cfg.mode in ("multipoint", "robust"):
         from .multipoint import run_multipoint_optimization
 
         return run_multipoint_optimization(cfg, out, runner)
@@ -305,7 +324,12 @@ def run_optimization(cfg, output_dir, polar_runner=None):
     }
     chosen = Design(*(winner[k] for k in Design._fields)) if winner else None
     write_results(
-        out, summary, pd.DataFrame(history), ref, polars.get(baseline[:3]),
-        chosen.geometry() if chosen else None, polars.get(chosen[:3]) if chosen else None,
+        out,
+        summary,
+        pd.DataFrame(history),
+        ref,
+        polars.get(baseline[:3]),
+        chosen.geometry() if chosen else None,
+        polars.get(chosen[:3]) if chosen else None,
     )
     return summary

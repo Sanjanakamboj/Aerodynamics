@@ -1,6 +1,6 @@
 """Optimize CST coefficients with direct lift solves and verify using independent polar sweeps."""
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from subprocess import TimeoutExpired
 from tempfile import TemporaryDirectory
@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import differential_evolution
 
-from aerodynamic_analysis import PolarRequest
+from aerodynamic_analysis import PolarRequest, run_polar
 from geometry_generator.cst import (
     build_cst_design,
     check_cst_constraints,
@@ -24,29 +24,65 @@ from .search import Design, PolarMetrics, _simulate
 # independent of the quality of its Bernstein fit.
 DE216 = Design(0.04102177925715762, 0.32303739066333453, 0.12013711416821848, "DE 216")
 POPULATION = 32
+CL_TOL = 0.000051  # XFOIL records Cl to four decimal places.
 
 
-def _screen_cl(design, cfg, runner):
-    """Use a fresh solver per candidate. XFOIL records Cl to four decimal places."""
+def _screen_polar(design, cfg, runner, **targets):
     with TemporaryDirectory(prefix="cst-") as tmp:
         path = Path(tmp) / "section.dat"
         design.geometry().export_dat(path)
         req = PolarRequest(str(path), cfg.reynolds, cfg.mach, n_panels=160, max_iter=150)
-        try:
-            df = runner(req, timeout=20, target_cl=cfg.target_cl)
-            if df is None or len(df) != 1:
-                return PolarMetrics("no_cl_solution")
-            alpha, cl, cd, cm = map(float, df.iloc[0][["alpha", "CL", "CD", "CM"]])
-        except TimeoutExpired:
-            return PolarMetrics("timeout")
-        except (RuntimeError, ValueError, KeyError, StopIteration):
-            return PolarMetrics("solver_error")
-    if not np.isfinite([alpha, cl, cd, cm]).all() or cd <= 0 or abs(cl - cfg.target_cl) > 0.000051:
+        return runner(req, timeout=20, **targets)
+
+
+def _cl_metric(row, cfg):
+    alpha, cl, cd, cm = map(float, row)
+    if not np.isfinite([alpha, cl, cd, cm]).all() or cd <= 0 or abs(cl - cfg.target_cl) > CL_TOL:
         return PolarMetrics("invalid_cl_solution")
     if not -4 <= alpha <= 9:
         return PolarMetrics("outside_sweep")
     reason = "cm_limit" if abs(cm) > cfg.max_abs_cm else ""
     return PolarMetrics(reason, alpha, cd, cm, True)
+
+
+def _screen_cl(design, cfg, runner):
+    """Use a fresh solver for an isolated lift target."""
+    try:
+        df = _screen_polar(design, cfg, runner, target_cl=cfg.target_cl)
+        if df is None or len(df) != 1:
+            return PolarMetrics("no_cl_solution")
+        return _cl_metric(df.iloc[0][["alpha", "CL", "CD", "CM"]], cfg)
+    except TimeoutExpired:
+        return PolarMetrics("timeout")
+    except (RuntimeError, ValueError, TypeError, KeyError, StopIteration):
+        return PolarMetrics("solver_error")
+
+
+def _screen_lifts(design, cfg, runner, lifts):
+    """Screen five points in one process and retry ambiguous or failed points in isolation."""
+    lifts = tuple(map(float, lifts))
+    if len(lifts) != 5 or not np.isfinite(lifts).all() or min(np.diff(sorted(lifts))) <= 2 * CL_TOL:
+        raise ValueError("Expected five distinct, finite lift targets")
+    configs = [replace(cfg, target_cl=cl) for cl in lifts]
+    if runner is not run_polar:
+        return [_screen_cl(design, c, runner) for c in configs]
+
+    try:
+        df = _screen_polar(design, cfg, runner, target_cls=lifts)
+        if df is None or len(df) > len(lifts):
+            raise ValueError("Unexpected polar length")
+        rows = df[["alpha", "CL", "CD", "CM"]].to_numpy(dtype=float)
+    except (TimeoutExpired, RuntimeError, ValueError, TypeError, KeyError, StopIteration):
+        return [_screen_cl(design, c, runner) for c in configs]
+
+    scores = []
+    for c in configs:
+        matches = rows[np.abs(rows[:, 1] - c.target_cl) <= CL_TOL]
+        score = _cl_metric(matches[0], c) if len(matches) == 1 else None
+        if score is None or score.reason == "invalid_cl_solution":
+            score = _screen_cl(design, c, runner)
+        scores.append(score)
+    return scores
 
 
 def _initial_population(seed, bounds, rng):
