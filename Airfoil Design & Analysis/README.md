@@ -94,6 +94,16 @@ After selection, the workflow compares RC 596 with the best verified challenger 
 python optimize_airfoil.py --mode refine --baseline RC596 --de-maxiter 40 --seed 137 --output-dir refine_results
 ```
 
+## Validate RC 596 with CFD
+
+Compare the drag predicted by XFOIL and SU2 for RC 596 at the same lift coefficient. Open Actions, select `RC 596 CFD validation` and click `Run workflow`. The workflow keeps the [saved RC 596 geometry](optimization/refine.py) fixed at Reynolds numbers of 150,000, 200,000 and 250,000 and Cl values of 0.39, 0.44, 0.49, 0.54 and 0.59.
+
+XFOIL solves directly for each Cl at Mach 0.044 with 240 panels and Ncrit 9. SU2 8.6.0 solves the steady, incompressible 2D RANS equations across a series of angles of attack using the fully turbulent SST model, 0.1% freestream turbulence and a turbulent to molecular viscosity ratio of 10. We also run SST with Langtry–Menter transition at all three Reynolds numbers on the standard mesh. At Re 200,000, we repeat the fully turbulent SST sweep on a finer Gmsh mesh. The two meshes check sensitivity to resolution but cannot establish grid convergence.
+
+The transition assumptions differ between solvers. The workflow compares predictions and does not establish experimental accuracy.
+
+Download `rc596-cfd-results` and open `comparison.png` or `summary.md`. In `matched.csv`, differences in drag, angle of attack and quarter-chord pitching moment are SU2 minus XFOIL, and drag percentages are relative to XFOIL. We use exact hits or interpolate on a single rising segment between adjacent converged angles. We never extrapolate or interpolate across a failed case. Check `polars.csv` for convergence, wall y+ and missing points. The archive also includes the meshes, solver settings, histories and surface data.
+
 ## Structure
 
 - **`get_airfoil.py`** -- main entry point (see above)

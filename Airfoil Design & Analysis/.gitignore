@@ -1,3 +1,4 @@
 optimization_results/
+cfd_results/
 .pytest_cache/
 .ruff_cache/
