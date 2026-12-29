@@ -2,13 +2,11 @@
 
 import argparse
 import json
-from hashlib import sha256
 from pathlib import Path
 
-from . import LIFTS, REYNOLDS
+from . import LIFTS, REYNOLDS, SCALES, digest
 from .solver import solve
 
-SCALES = {"standard": 1.0, "fine": 1.4}
 # Pair each angle in the refinement check. LM has its own angle brackets.
 SERIES = (
     ("sst", "standard", REYNOLDS, (0.75, 1.5, 2.25, 3.0, 3.75, 4.5)),
@@ -26,10 +24,6 @@ CASES = {
     for re in res
     for i, alpha in enumerate(angles)
 }
-
-
-def digest(path):
-    return sha256(path.read_bytes()).hexdigest()
 
 
 def prepare(out):
