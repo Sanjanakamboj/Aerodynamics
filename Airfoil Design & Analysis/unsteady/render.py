@@ -175,3 +175,57 @@ def render(out: Path, angle: int, x, y, omega, times, body, history) -> None:
                 writer.grab_frame()
                 if index == len(times) * 3 // 4:
                     fig.savefig(out / "preview.png", dpi=100)
+
+
+def comparison_movie(root):
+    """Stack the five time-aligned vorticity panels using a common scale and clock."""
+    import subprocess
+
+    from . import ANGLES
+
+    # The crops follow the 1280 x 720 layout in render(). Use only one copy
+    # of its legend and clock, and leave force plots in the detailed movies.
+    cmd = [os.getenv("FFMPEG", "ffmpeg"), "-v", "error", "-nostdin", "-y"]
+    font = Path(mpl.get_data_path()) / "fonts/ttf/DejaVuSans-Bold.ttf"
+    graph = [
+        "[0:v]split=3[frame0][hdr][timer]",
+        "[hdr]crop=432:82:456:0[legend]",
+        "[timer]crop=204:82:1076:0[clock]",
+        (
+            f"[legend]pad=636:82:204:0:0x0d1725,drawtext=fontfile={font}:text=RC 596:fontsize=28:fontcolor=white:x=25:y=12,"
+            f"drawtext=fontfile={font}:text=Re 200\\,000:fontsize=18:fontcolor=0xadc1d4:x=25:y=50[title]"
+        ),
+        "[title][clock]hstack[head]",
+    ]
+    for index, angle in enumerate(ANGLES):
+        cmd.extend(["-i", str(root / f"a{angle}" / "wake.mp4")])
+        source = f"[{index}:v]" if index else "[frame0]"
+        graph.append(
+            f"{source}crop=1200:472:40:84,scale=744:292:flags=lanczos,pad=840:296:96:2:0x0d1725,"
+            f"drawtext=fontfile={font}:text={angle}°:fontcolor=white:fontsize=30:x=(96-tw)/2:y=(h-th)/2[r{index}]"
+        )
+    graph.append(
+        "[head][r0][r1][r2][r3][r4]vstack=inputs=6:shortest=1,format=yuv420p[out]"
+    )
+    subprocess.run(
+        [
+            *cmd,
+            "-filter_complex",
+            ";".join(graph),
+            "-map",
+            "[out]",
+            "-an",
+            "-c:v",
+            "libx264",
+            "-crf",
+            "16",
+            "-preset",
+            "fast",
+            "-threads",
+            "3",
+            "-movflags",
+            "+faststart",
+            str(root / "comparison.mp4"),
+        ],
+        check=True,
+    )

@@ -1,7 +1,9 @@
 """Configure SU2 dual-time SST and retain a broad wake on the RC 596 grid."""
 
+import json
 import math
 import os
+import shutil
 import subprocess
 
 import numpy as np
@@ -129,12 +131,31 @@ def rotation(angle):
     return np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
 
 
-def solve(folder, angle, steps=STEPS, dt=DT, stride=STRIDE, scale=0.8):
+def prepare_mesh(grid):
+    """Generate one shared mesh so the five angles use identical connectivity."""
+    grid.mkdir(parents=True, exist_ok=False)
+    stats = build_mesh(grid / "mesh.su2")
+    RC596.geometry().export_dat(grid / "RC596.dat")
+    stats["section_sha256"] = digest(grid / "RC596.dat")
+    (grid / "mesh.json").write_text(json.dumps(stats, allow_nan=False) + "\n")
+
+
+def copy_mesh(grid, folder):
+    stats = json.loads((grid / "mesh.json").read_text())
+    if stats.pop("section_sha256") != digest(folder / "RC596.dat") or stats[
+        "mesh_sha256"
+    ] != digest(grid / "mesh.su2"):
+        raise ValueError("Inconsistent RC 596 mesh or section")
+    shutil.copyfile(grid / "mesh.su2", folder / "mesh.su2")
+    return stats
+
+
+def solve(folder, angle, steps=STEPS, dt=DT, stride=STRIDE, *, grid):
     folder.mkdir(parents=True, exist_ok=False)
     cfg = build_config(angle, steps, dt, stride)
     (folder / "case.cfg").write_text(cfg)
     RC596.geometry().export_dat(folder / "RC596.dat")
-    stats = build_mesh(folder / "mesh.su2", scale)
+    stats = copy_mesh(grid, folder)
     print(f"Starting {angle} degrees, {stats}, {steps} physical steps", flush=True)
     with (folder / "run.log").open("w") as log:
         subprocess.run(

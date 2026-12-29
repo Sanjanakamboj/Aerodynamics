@@ -8,7 +8,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from unsteady.render import render
+from unsteady import ANGLES
+from unsteady.render import comparison_movie, render
 
 
 def _sample():
@@ -69,3 +70,26 @@ def test_movie(tmp_path):
         np.mean(np.abs(frames[0, 20:60, 75:].astype(float) - frames[-1, 20:60, 75:]))
         > 5
     )
+
+    for a in ANGLES:
+        sub = tmp_path / f"a{a}"
+        sub.mkdir()
+        shutil.copyfile(tmp_path / "wake.mp4", sub / "wake.mp4")
+    comparison_movie(tmp_path)
+    decoded = subprocess.check_output(
+        [
+            ffmpeg,
+            "-v",
+            "error",
+            "-i",
+            str(tmp_path / "comparison.mp4"),
+            "-vf",
+            "scale=84:156",
+            "-pix_fmt",
+            "rgb24",
+            "-f",
+            "rawvideo",
+            "-",
+        ]
+    )
+    assert len(decoded) == len(sample[3]) * 84 * 156 * 3

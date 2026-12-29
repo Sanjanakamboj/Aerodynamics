@@ -118,6 +118,16 @@ The lowest-scoring eligible design on the standard mesh wins only if all three C
 
 Download `multifidelity-results` and open `comparison.png`, `ranking.csv` and `matched.csv` to compare where each design gained or lost drag. The selected section is saved in `best.dat` and `best_cst.json`.
 
+## Phase 9. View the unsteady wake of RC 596
+
+Open `RC 596 unsteady wake` in GitHub Actions and click `Run workflow`. Compare RC 596 at angles of attack of 4°, 8°, 12°, 16° and 20° with Re fixed at 200,000.
+
+For each angle, SU2 runs 2D fully turbulent SST URANS for 2,400 physical steps at `Δt* = 0.02`, where `t* = tU∞/c`. The workflow discards the first 1,200 steps for startup and saves every second step of the remaining 1,200 for 600 frames per movie.
+
+Download `rc596-unsteady` and open `comparison.mp4` to see all five angles together. Open the individual movies from `a4/wake.mp4` through `a20/wake.mp4` to see the force histories. The air moves to the right. Warm colors show counterclockwise rotation and cool colors show clockwise rotation on the same signed spanwise vorticity scale. Markers track lift and drag at the displayed time.
+
+Use `comparison.csv` and `summary.md` to check the mean lift and drag coefficients and the dominant chord-based Strouhal number `St = fc/U∞`. We report a frequency only if residual checks pass and lift and both wake probes show the same persistent peak within one FFT bin. The probes measure transverse velocity 0.25 and 0.60 chords downstream from the trailing edge. A missing peak leaves weak or irregular shedding unresolved. The calculation cannot establish three-dimensional stall behavior or experimental accuracy.
+
 ## Structure
 
 - **`get_airfoil.py`** -- main entry point (see above)

@@ -23,7 +23,33 @@ env:
   OMP_NUM_THREADS: '2'
 
 jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - name: Build one RC 596 grid for all angles
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglu1-mesa libxrender1 libxcursor1 libxft2 libxinerama1
+          python -m pip install -r requirements-optimization.txt gmsh==4.15.2
+          python -m unsteady --prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grid-rc596
+          path: 'Airfoil Design & Analysis/unsteady_results/grid/'
+          if-no-files-found: error
+          retention-days: 7
+
   simulate:
+    needs: prepare
     runs-on: ubuntu-24.04
     timeout-minutes: 265
     strategy:
@@ -53,12 +79,16 @@ jobs:
           chmod +x bin/SU2_CFD
       - name: Check time histories, vorticity, spectra and H.264 output
         run: python -m pytest -q tests/test_unsteady*.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: grid-rc596
+          path: 'Airfoil Design & Analysis/unsteady_results/grid'
       - name: Run physical time steps and animate the post-startup wake
         run: |
           SU2_CFD="$PWD/bin/SU2_CFD" python -u -m unsteady --angle "$ANGLE"
           film="unsteady_results/a$ANGLE/wake.mp4"
           frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$film")
-          test "$frames" = 400
+          test "$frames" = 600
       - name: Show solver diagnostics
         if: failure()
         run: tail -100 "unsteady_results/raw/a$ANGLE/run.log" || true
@@ -89,10 +119,14 @@ jobs:
       - name: Compare mean forces and common spectral peaks
         run: |
           python -m pip install -r requirements-optimization.txt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
           for angle in 4 8 12 16 20; do
             mv "unsteady_results/wake-$angle" "unsteady_results/a$angle"
           done
           python -m unsteady --summary
+          frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 unsteady_results/comparison.mp4)
+          test "$frames" = 600
           cat unsteady_results/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

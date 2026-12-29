@@ -13,8 +13,8 @@ from cfd import digest
 from . import ANGLES, DT, RE, START, STEPS, STRIDE
 from .analysis import analyze, parse_history
 from .fields import sample
-from .render import render
-from .solver import section, solve
+from .render import comparison_movie, render
+from .solver import prepare_mesh, section, solve
 
 
 def postprocess(
@@ -83,12 +83,14 @@ def summary(root):
         records.append(data)
     if len({r["geometry_sha256"] for r in records}) != 1:
         raise ValueError("Different sections across angles")
+    if len({r["mesh_sha256"] for r in records}) != 1:
+        raise ValueError("Different meshes across angles")
     pd.DataFrame(records).to_csv(root / "comparison.csv", index=False)
     lines = [
         "# RC 596 at Re 200,000",
         "",
         (
-            "Each video shows 2D SST URANS after the first eight chord travel times. "
+            f"Each video shows 2D SST URANS after the first {START * DT:g} chord travel times. "
             "The freestream points right. Warm colors indicate positive spanwise vorticity. "
             "Forces are synchronized with the velocity snapshots."
         ),
@@ -108,7 +110,7 @@ def summary(root):
             (
                 "St = fc/U∞ requires a persistent peak shared by lift and both transverse velocity probes, "
                 "0.25 and 0.60 chords aft of the trailing edge. A blank value leaves weak, irregular or unresolved motion open. "
-                "The frequency bin width is 0.0625. The residual target is −6.5 in log10 RMS pressure and velocity."
+                f"The frequency bin width is {1 / ((STEPS - START) * DT):.5f}. The residual target is −6.5 in log10 RMS pressure and velocity."
             ),
             "",
             (
@@ -129,12 +131,17 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--angle", type=int, choices=ANGLES)
     group.add_argument("--summary", action="store_true")
+    group.add_argument("--prepare", action="store_true")
     args = parser.parse_args()
+    if args.prepare:
+        prepare_mesh(args.out / "grid")
+        return
     if args.summary:
         summary(args.out)
+        comparison_movie(args.out)
         return
     raw = args.out / "raw" / f"a{args.angle}"
-    stats = solve(raw, args.angle)
+    stats = solve(raw, args.angle, grid=args.out / "grid")
     postprocess(raw, args.out / f"a{args.angle}", args.angle, stats)
 
 

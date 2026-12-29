@@ -5,7 +5,7 @@ import pytest
 
 from unsteady import ANGLES, DT, RE, START, STEPS, STRIDE
 from unsteady.fields import _geometry, _parts, _weights, sample, vorticity
-from unsteady.solver import build_config, build_mesh, rotation, section
+from unsteady.solver import build_config, copy_mesh, prepare_mesh, rotation, section
 
 
 @pytest.mark.parametrize("angle", ANGLES)
@@ -26,8 +26,8 @@ def test_unsteady_config(angle):
     np.testing.assert_allclose([ux, uy] @ rotation(angle), [1, 0], atol=1e-12)
     body = section(angle)
     assert body[:, 0].max() <= 1.01 and body[:, 1].min() > -0.6
-    assert len(range(START, STEPS, STRIDE)) == 400
-    assert DT * (STEPS - START) == 16
+    assert len(range(START, STEPS, STRIDE)) == 600
+    assert DT * (STEPS - START) == 24
 
 
 def test_limits_and_missing_snapshot(tmp_path):
@@ -79,7 +79,15 @@ VECTORS Velocity float
 
 def test_wake_mesh(tmp_path):
     pytest.importorskip("gmsh")
-    stats = build_mesh(tmp_path / "mesh.su2")
+    import shutil
+
+    grid = tmp_path / "grid"
+    prepare_mesh(grid)
+    shutil.copyfile(grid / "RC596.dat", tmp_path / "RC596.dat")
+    stats = copy_mesh(grid, tmp_path)
+    (grid / "mesh.su2").write_text("tampered")
+    with pytest.raises(ValueError, match="Inconsistent"):
+        copy_mesh(grid, tmp_path)
     assert stats["min_quality"] > 0
     assert stats["triangles"] > 30000 and stats["quads"] > 5000
 
@@ -102,7 +110,7 @@ def test_comparison_requires_all_five_verified_sections(tmp_path):
             "reynolds": RE,
             "dt": DT,
             "steps": STEPS,
-            "frames": 400,
+            "frames": 600,
             "discarded": START,
             "stride": STRIDE,
             "geometry_sha256": digest(directory / "RC596.dat"),
