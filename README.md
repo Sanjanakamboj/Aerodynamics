@@ -19,12 +19,12 @@ These studies connect potential flow and lifting-line theory with airfoil design
 
 ### Formation flight
 
-A lifting-line model follows two identical aircraft in formation. The trailing aircraft uses the upwash from the leader’s wake. An aileron deflection of −0.54° brings the rolling moment close to zero, while the model still predicts **5.1% less total drag** for the trailing aircraft than for the leader.
+At equal lift, the leader’s wake produces an uneven load on the trailing wing. Cancelling the rolling moment adds 604.55 N of drag. The model still gives **31.30% lower total drag** for the trailer at this position, assuming equal parasite drag. The required **+49.42°** aileron deflection extrapolates a linear control law. The calculation does not establish whether an A320 can achieve this trim.
 
 <p align="center">
   <a href="Formation%20Flight/Figures/extracted/trailer_span_loading_trim_vs_untrim.png"><img src="Formation%20Flight/Figures/extracted/trailer_span_loading_trim_vs_untrim.png" width="680" alt="Span loading on the trailing wing before and after aileron trim."></a>
   <br>
-  <em>The change in loading across the span offsets the rolling moment from the wake.</em>
+  <em>Roll trim moves lift away from the strongest upwash. The span loading remains asymmetric.</em>
 </p>
 
 [Notebook](Formation%20Flight/Formation%20Flight.ipynb) · [Report](Formation%20Flight/Report/Formation%20Flight%20Report.pdf) · [Leader and trailer](Formation%20Flight/Figures/extracted/leader_vs_trailer_span_loading.png)

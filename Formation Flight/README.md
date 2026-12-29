@@ -1,75 +1,64 @@
-# Formation Flight — Aerodynamics of External Flow
+# Formation flight at equal lift
 
-Prandtl Lifting-Line Theory (PLLT) study of two-aircraft formation flight: a **leader** flying in free-stream conditions and a **trailer** surfing the leader's rolled-up wake. The study quantifies the induced-drag benefit the trailer gains from the leader's wake, both before and after trimming out the resulting rolling moment with ailerons.
+We calculated the drag of two identical wings and the aileron deflection needed to cancel the rolling moment on the trailing wing. Each wing carried 765,180 N at 11,000 m and 248 m/s. We used Airbus A320 dimensions and Prandtl lifting-line theory for a straight, untwisted, linearly tapered wing.
 
-Course: LMECA2323 - Aerodynamics of External Flow, UCLouvain (EPL).
-Teachers: G. Winckelmans, J.-B. Crismer. Student: Sanjana Rani.
+**The model gives 31.30% lower total drag for the trimmed trailer than for the leader.** Cancelling the rolling moment requires a deflection of **+49.42°** in the linear model. This large extrapolation excludes control travel limits, flow separation and extra profile drag from deflection. The calculation does not establish achievable A320 trim or fuel savings.
+
+[Executed notebook](Formation%20Flight.ipynb) · [Report](Report/Formation%20Flight%20Report.pdf) · [LaTeX source](Report/Formation%20Flight%20Report.tex)
+
+## Position in the wake
+
+The leader flies in undisturbed flow. We represented its fully rolled-up wake by two Burnham–Hallock vortices at the trailer's height. The circulation magnitude was 390.74 m²/s, the spacing $b_0$ was 25.404 m and the core radius was 1.968 m. The leader's span efficiency was 0.97876.
+
+We assumed a lateral centerline separation of $(b_0+b)/2=30.602$ m. This places the nearer wingtip at the center of the nearer vortex. The distance from that vortex to the trailer centerline is $d_s=b/2=17.90$ m.
 
 <p align="center">
-  <a href="Figures/extracted/trailer_span_loading_trim_vs_untrim.png"><img src="Figures/extracted/trailer_span_loading_trim_vs_untrim.png" width="710" alt="Span loading on the trailing aircraft before and after aileron trim."></a>
+  <a href="Figures/extracted/trailer_upwash.png"><img src="Figures/extracted/trailer_upwash.png" width="710" alt="Vertical velocity along the trailing wing with peak upwash near the tip closest to the vortex."></a>
   <br>
-  <em>A −0.54° aileron deflection redistributes the load across the wing and brings the rolling moment close to zero.</em>
+  <em>Upwash peaked at 13.54 m/s near ξ = −0.89 and decreased to 2.00 m/s at midspan.</em>
 </p>
 
-## Problem
+We evaluated the wake at each station using $Y=(b_0+b)/2+b\xi/2$, where $Y$ is measured from the leader and $\xi=2y/b$ is local to the trailer. The nearer tip is at $\xi=-1$. At equal lift the geometric angle of attack decreased from 7.152° for the leader to 6.427° for the trailer.
 
-Two identical aircraft (Airbus A320, cruise at 11,000 m) are modeled as straight, untwisted, linearly-tapered lifting lines (2D lift-curve slope $a_0 = 2\pi$). The leader's wake rolls up far downstream into a two-vortex system (2VS) of circulation $\pm\Gamma_0$ and spacing $b_0$, represented with the Burnham-Hallock vortex core model. The trailer flies at the vortex-center altitude, offset from the port vortex, and experiences the resulting non-uniform upwash.
+## Effect of roll trim
 
-The analysis is split into three parts:
+The higher load on the negative side gave $C_M=-0.010731$, using $M=\int y\,dL$. Positive deflection decreases the incidence on that side and increases it on the other. The ailerons extend from 70% to 90% of each semispan. With $\tau=0.050$, the incidence changes by ±2.47° where the aileron function reaches its full magnitude.
 
-1. **Leader aircraft** — circulation, span loading, effective angle of attack, induced drag, Oswald efficiency, and far-wake (2VS) characteristics.
-2. **Untrimmed trailer** — circulation, span loading, effective angle of attack, induced drag, and rolling moment under the leader's upwash.
-3. **Trimmed trailer** — antisymmetric aileron deflection $\delta_a$ that zeroes the rolling moment, and the resulting drag benefit of formation flight.
+<p align="center">
+  <a href="Figures/extracted/trailer_span_loading_trim_vs_untrim.png"><img src="Figures/extracted/trailer_span_loading_trim_vs_untrim.png" width="710" alt="The trimmed span loading decreases on the side nearest the vortex and increases on the opposite side."></a>
+  <br>
+  <em>The rolling moment falls to zero while the span loading remains asymmetric.</em>
+</p>
 
-## Key results
+| Quantity | Leader | Trailer before trim | Trailer after trim |
+|---|---:|---:|---:|
+| Lift (N) | 765,180 | 765,180 | 765,180 |
+| Lift coefficient $C_L$ | 0.652950 | 0.652950 | 0.652950 |
+| Geometric angle of attack | 7.152° | 6.427° | 6.427° |
+| Rolling moment coefficient $C_M$ | 0 | −0.010731 | ≈ 0 |
+| Aileron deflection $\delta_a$ | 0° | 0° | +49.42° |
+| Self-induced drag coefficient | 0.01326347 | 0.01329638 | 0.01330162 |
+| Wake contribution | 0 | −0.00885149 | −0.00834085 |
+| Net induced drag coefficient $C_{D_i}$ | 0.01326347 | 0.00444489 | 0.00496077 |
+| Total drag coefficient $C_D$ | 0.02652694 | 0.01770836 | 0.01822423 |
+| Total drag (N) | 31,086.45 | 20,752.11 | 21,356.66 |
+| Total drag reduction relative to leader | — | 33.24% | 31.30% |
 
-| Quantity | Leader | Trailer (untrimmed) | Trailer (trimmed) |
-|---|---|---|---|
-| Wing angle of attack $\alpha_w$ | 7.09° | 7.28° | 7.28° |
-| Induced drag $C_{D_i}$ | 0.01327 | 0.01191 | 0.01191 |
-| Rolling moment $C_M$ | — | $1.2\times10^{-4}$ | ≈ 0 (trimmed) |
+Trimming shifted lift away from the strongest upwash and added **604.55 N** of drag. The trimmed trailer's net induced drag was 62.60% lower than the leader's. We assumed the same parasite drag coefficient for both aircraft, equal to the leader's induced drag coefficient. Under that assumption the reduction in total drag is half the reduction in induced drag.
 
-- Oswald efficiency of the leader: $e = 0.979$.
-- Far wake: $b_0/b = 0.740$, $r_c/b = 0.048$ ($b_0 \approx 26.5$ m, $r_c \approx 1.72$ m).
-- Trim aileron deflection: $\delta_a = -0.54^\circ$.
-- Total drag reduction for the trimmed trailer vs. the leader: **≈ 5.1%**.
+## Reproduce the results
 
-Full derivations, assumptions, and discussion are in the [report](Report/Formation%20Flight%20Report.pdf).
+Open [Formation Flight.ipynb](Formation%20Flight.ipynb) in Jupyter with Python 3, NumPy and Matplotlib. Run all cells in order. The notebook displays the results and rewrites the 12 plots in [Figures/extracted](Figures/extracted/).
 
-## Repository structure
+The notebook compares 51, 101, 201, 401 and 801 modes. Between the last two resolutions the total drag reduction changed from 31.2989% to 31.2991%. The checks compare direct integration with the Fourier coefficients, recover the isolated wing with the wake removed and reverse the formation to check the signs of the rolling moment and aileron deflection.
 
-```
-.
-├── Formation Flight.ipynb   # Main analysis notebook (PLLT implementation, all 3 parts)
-├── Report/
-│   ├── Formation Flight Report.tex   # LaTeX source of the report
-│   └── Formation Flight Report.pdf   # Compiled report
-├── Figures/
-    ├── Study Case.png         # Leader/trailer/2VS geometry schematic
-    ├── UCLouvain_logo.svg.png, epl.png   # Title-page logos
-    └── extracted/             # Plots exported from the notebook, used in the report
-```
+To rebuild the [PDF report](Report/Formation%20Flight%20Report.pdf) from the [LaTeX source](Report/Formation%20Flight%20Report.tex), run the following commands from this folder with TeX Live installed.
 
-## Notebook contents
-
-`Formation Flight.ipynb` runs top-to-bottom and reproduces every number and plot in the report:
-
-- **Aircraft data & chord distribution** — Airbus A320 cruise parameters, aspect ratio, taper.
-- **Part I (Leader)** — solves Prandtl's compatibility equation for the Fourier coefficients $b_n$; computes circulation $\Gamma(\theta)$, span loading $K(\xi)$, induced/effective angle of attack, induced drag $C_{D_i}$, and Oswald efficiency $e$.
-- **Far wake** — derives the 2VS spacing $b_0$ (impulse conservation) and core radius $r_c$ (Burnham-Hallock energy conservation), and the induced vertical velocity profile.
-- **Part II (Untrimmed trailer)** — interpolates the leader's far-wake upwash onto the trailer's span, solves the extended compatibility equation (adds $C_n$ coefficients), and computes the trailer's circulation, span loading, effective angle of attack, induced drag, and rolling moment $C_M$.
-- **Part III (Trimmed trailer)** — builds a smoothed antisymmetric aileron effectiveness function $f(\xi)$ (regularized Heaviside, avoids Gibbs oscillations), solves for the $d_n$ coefficients, finds the trim deflection $\delta_a$ that zeroes $C_M$, and evaluates the trimmed trailer's drag and the overall fuel-saving potential of formation flight.
-- **Combined figures** — leader vs. untrimmed vs. trimmed trailer, circulation and span loading overlays used in the report.
-
-### Requirements
-
-```
-numpy
-matplotlib
+```sh
+cd Report
+latexmk -pdf "Formation Flight Report.tex"
 ```
 
-Run with Jupyter (`jupyter notebook "Formation Flight.ipynb"`) or any compatible IDE (e.g. VS Code, Spyder).
-
-## Report
-
-The full writeup — problem statement, assumptions, aircraft data, and section-by-section discussion of results — is in [`Report/Formation Flight Report.tex`](Report/Formation%20Flight%20Report.tex) / [`.pdf`](Report/Formation%20Flight%20Report.pdf).
+LMECA2323 · Aerodynamics of External Flow · UCLouvain (EPL)<br>
+Student — Sanjana Rani<br>
+Teachers — G. Winckelmans and J.-B. Crismer

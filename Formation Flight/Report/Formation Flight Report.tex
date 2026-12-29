@@ -2,269 +2,251 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage{graphicx}
-\usepackage{amsmath,amssymb}
-\usepackage[margin=1in]{geometry}
-\usepackage{booktabs}
-\usepackage{float}
-\usepackage{caption}
-\usepackage{subcaption}
-\usepackage{enumitem}
-\usepackage{xcolor}
-\usepackage[colorlinks=true,linkcolor=black,urlcolor=blue,citecolor=black]{hyperref}
-
+\usepackage[scaled=.96]{sourcesans}
+\usepackage{amsmath,amssymb,graphicx,booktabs,caption,geometry}
+\usepackage{microtype,xcolor,fancyhdr,titlesec}
+\geometry{left=21mm,right=21mm,top=23mm,bottom=22mm,headheight=23pt}
+\definecolor{ink}{HTML}{172E45}
+\definecolor{blue}{HTML}{245287}
+\definecolor{sea}{HTML}{00796E}
+\definecolor{rulegray}{HTML}{C7D6DF}
+\definecolor{muted}{HTML}{41586E}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=sea,
+  pdftitle={Formation Flight | Aerodynamics of External Flow},pdfauthor={Sanjana Rani}]{hyperref}
+\graphicspath{{../Figures/}{../Figures/extracted/}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\bfseries\color{blue}LMECA2323\quad Aerodynamics of External Flow}
+\fancyhead[R]{\small\sffamily\color{muted}Formation Flight}
+\fancyfoot[L]{\small\sffamily\color{muted}UCLouvain\quad / \quad Homework 2}
+\fancyfoot[R]{\small\sffamily\color{blue}\bfseries\thepage}
+\renewcommand{\headrule}{\hbox{\color{rulegray}\rule{\headwidth}{.55pt}}}
+\titleformat{\section}{\sffamily\bfseries\LARGE\color{ink}}{\color{sea}\thesection}{.6em}{}
+\titleformat{\subsection}{\sffamily\bfseries\large\color{blue}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{0pt}{7pt}
+\titlespacing*{\subsection}{0pt}{8pt}{2pt}
+\setcounter{secnumdepth}{1}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{4pt}
+\renewcommand{\arraystretch}{1.13}
+\captionsetup{labelfont={bf,color=blue},font={small,sf},skip=4pt,margin=3mm,hypcap=false}
+\newcommand{\plot}[3][.82]{\par\begin{minipage}{\linewidth}\centering
+  \includegraphics[width=#1\linewidth]{#2.png}
+  \captionof{figure}{#3}\end{minipage}\par}
+\newcommand{\minor}[1]{{\small\sffamily\color{muted}#1\par}}
+\newcommand{\Dind}{C_{D_i}}
+\newcommand{\diff}{\mathop{}\!\mathrm{d}}
+\newcommand{\dg}{^{\circ}}
+\newcommand{\keyline}{\par\noindent{\color{rulegray}\rule{\linewidth}{.75pt}}\par}
+\raggedbottom
 \begin{document}
-
-% ---------------- TITLE PAGE ----------------
 \begin{titlepage}
-\centering
-\begin{minipage}[c]{0.45\textwidth}
-\centering
-\includegraphics[width=0.55\textwidth]{../Figures/UCLouvain_logo.svg.png}
-\end{minipage}%
-\hfill
-\begin{minipage}[c]{0.45\textwidth}
-\centering
-\includegraphics[width=0.28\textwidth]{../Figures/epl.png}
+\noindent\includegraphics[width=.26\linewidth]{UCLouvain_logo.svg.png}\hfill
+\includegraphics[width=.13\linewidth]{epl.png}
+\vspace{11mm}
+\par{\large\sffamily\bfseries\color{sea}LMECA2323\quad / \quad HOMEWORK 2\par}
+{\sffamily\bfseries\fontsize{35}{42}\selectfont\color{ink}Formation Flight\par}
+{\Large\sffamily\color{blue}Aerodynamics of External Flow\par}
+\keyline
+\begin{minipage}[t]{.48\linewidth}
+\minor{Student}
+\textbf{Sanjana Rani}
+\end{minipage}\hfill
+\begin{minipage}[t]{.48\linewidth}
+\minor{Teachers}
+G. Winckelmans and J.-B. Crismer
 \end{minipage}
-
-\vspace{3cm}
-\noindent\rule{\textwidth}{0.8pt}
-
-\vspace{0.5cm}
-{\LARGE \textbf{LMECA2323 - Aerodynamics of External Flow}}
-
-\vspace{0.5cm}
-{\Large \textbf{Homework 2}}
-
-\vspace{0.5cm}
-{\Large Formation Flights}
-
-\vspace{0.5cm}
-\noindent\rule{\textwidth}{0.8pt}
-
-\vspace{2cm}
-{\large
-Teachers:\\
-G. Winckelmans\\
-J.-B. Crismer
-}
-
-\vspace{2cm}
-{\large
-Student:\\
-Sanjana Rani
-}
-
 \vfill
-{\large 2026-07-02}
+\plot[.94]{Study Case}{Vortex spacing $b_0$ and lateral distance $d_s$ from the nearer vortex to the trailer centerline.}
+\vfill
 
+\subsection{Effect of the wake at equal lift}
+We investigated the drag of the trailing wing before and after cancelling the rolling moment induced by the leader's wake. Both aircraft flew at 11\,000 m and 248 m/s, with the lift fixed at 765\,180 N each.
+
+With the nearer wingtip at the center of one vortex, the model gave \textbf{31.30\% lower total drag} for the trimmed trailer than for the leader. The calculated aileron deflection of $+49.42\dg$ is a large extrapolation of the linear control law. The result describes this idealized case only.
+\vfill
+\keyline
+\minor{UCLouvain\quad / \quad École polytechnique de Louvain\hfill Original assignment\quad 2026-07-02}
 \end{titlepage}
 
-\newpage
-\tableofcontents
-\newpage
+\section{Wing model and flight conditions}
+We used Airbus A320 dimensions for both aircraft. We modelled the unswept, untwisted wings using Prandtl lifting-line theory in incompressible, inviscid flow. We neglected the fuselage contribution and any influence of the trailer on the leader.
 
-% ---------------- PROBLEM STATEMENT ----------------
-\section*{Problem Statement}
-\addcontentsline{toc}{section}{Problem Statement}
+\begin{center}
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}} lrlr@{}}
+\toprule
+\textbf{Flight condition} & \textbf{Value} & \textbf{Wing geometry} & \textbf{Value}\\
+\midrule
+Altitude & 11\,000 m & Span $b$ & 35.8 m \\
+Speed $U$ & 248 m/s & Reference area $S$ & 122.6 m$^2$ \\
+Density $\rho$ & 0.310828 kg/m$^3$ & Taper ratio $\Lambda$ & 0.266 \\
+Weight $W$ & 765\,180 N & Aspect ratio $AR=b^2/S$ & 10.45383 \\
+\bottomrule
+\end{tabular*}
+\end{center}
+For $q=\rho U^2/2=9\,558.583$ Pa, the required lift coefficient of each aircraft is
+\[
+  C_L^\ast =\frac{W}{qS}=0.652950.
+\]
+\subsection{Chord and circulation}
+Let $y$ denote the spanwise distance from each wing's center. We used $\xi=2y/b=\cos\theta$ with $0\leq\theta\leq\pi$. The mean geometric chord is $\bar c=S/b=3.4246$ m. The linear taper extends across the fuselage region.
+\[
+ c(\xi)=\bar c(1+\lambda-2\lambda|\xi|),\qquad
+ \lambda=\frac{1-\Lambda}{1+\Lambda}=0.57978.
+\]
+We used the same Fourier series and downwash convention for all three cases. With $\Gamma$ in m$^2$/s and angles in radians,
+\[
+  G(\theta)=\frac{\Gamma(\theta)}{Ub}=\sum_{k=1}^N A_k\sin(k\theta),
+  \qquad
+  \epsilon(\theta)=\frac{\sum_{k=1}^N k A_k\sin(k\theta)}{2\sin\theta}.
+\]
+The effective incidence is $\alpha_e=\alpha_w+w_v/U+\tau\delta_a f-\epsilon$. Substituting this expression in the section lift relation $2\Gamma/(Uc)=a_0\alpha_e$, with $a_0=2\pi$ rad$^{-1}$, gives
+\[
+ \sum_{k=1}^N A_k\sin(k\theta_i)
+ \left(1+\frac{a_0 c_i k}{4b\sin\theta_i}\right)
+ =\frac{a_0 c_i}{2b}\left(\alpha_w+\frac{w_{v,i}}{U}+\tau\delta_a f_i\right).
+\]
+We solved at $\theta_i=i\pi/(N+1)$ for $i=1,\ldots,N$. This excludes the two tips where $\sin\theta=0$. For the leader, both the external velocity $w_v$ and the control input $\delta_a$ vanish.
+\subsection{Lift and rolling moment}
+We used $\diff L=\rho U\Gamma\diff y$ and $M=\int y\,\diff L$. Integrating the sine series gives
+\[
+ C_L=\frac{\pi AR}{2}A_1,\qquad
+ C_M=\frac{M}{qSb}=\frac{\pi AR}{8}A_2,\qquad
+ K(\xi)=\frac{2\Gamma}{U\bar c}=2AR\,G.
+\]
+The first coefficient was fixed at $A_1=2C_L^\ast/(\pi AR)$ before computing the loads. Roll trim adds the condition $A_2=0$.
 
-We consider two identical aircraft of the same weight flying in formation (Figure~\ref{fig:studycase}): the \textbf{leader}, flying in free-stream conditions, and the \textbf{trailer}, surfing close to the leader's far wake. Both aircraft are represented by a straight, untwisted lifting line with 2D lift-curve slope $a_0 = 2\pi$ (thin-airfoil value, used for both the real wing sections and the ``pseudo-sections'' inside the fuselage, which is otherwise neglected). The wing chord is linearly tapered,
-$$\frac{c(\xi)}{\bar c} = (1+\lambda) - 2\lambda|\xi|, \qquad \xi = \frac{y}{b/2}, \qquad \lambda = \frac{1-\Lambda}{1+\Lambda},$$
-where $\Lambda = c_{min}/c_{max}$ is the classical taper ratio.
+\clearpage
+\section{Leader and far wake}
+\subsection{Isolated wing}
+The response of the first Fourier coefficient to unit incidence gives the finite-wing lift slope $\diff C_L/\diff\alpha_w=5.23056$ rad$^{-1}$. At the required lift, the geometric angle of attack was $7.152\dg$. The span loading was symmetric and the circulation at midspan was $\Gamma_0=390.74$ m$^2$/s.
+\[
+ \Dind^{\,\mathrm{leader}}=\frac{\pi AR}{4}\sum_{k=1}^N k A_k^2=0.01326347,
+ \qquad e=\frac{(C_L^\ast)^2}{\pi AR\,\Dind^{\,\mathrm{leader}}}=0.978761.
+\]
+Here $e$ is the span efficiency from the induced drag of the isolated wing.
+\subsection{Vortex spacing and core radius}
+We assumed the wake had fully rolled up into two vortices of strength $\pm\Gamma_0$ by the time it reached the trailer. From conservation of impulse,
+\[
+ b_0=\frac{1}{\Gamma_0}\int_{-b/2}^{b/2}\Gamma(y)\,\diff y
+     =\frac{\pi U b^2 A_1}{4\Gamma_0}
+     =\frac{W}{\rho U\Gamma_0}=25.404\ \mathrm{m}.
+\]
+Using the prescribed cross-flow energy relation for the Burnham--Hallock model gives
+\[
+ r_c=b_0\exp\!\left[-\frac{1}{2}-\frac{4}{e}\left(\frac{b_0}{b}\right)^2\right]
+ =1.968\ \mathrm{m}.
+\]
+\subsection{Vertical velocity}
+At the height of the vortex centers we used the global lateral coordinate $Y$, increasing from the leader toward the trailer. Positive $w_v$ denotes upwash.
+\[
+ g(r)=\frac{r}{r^2+r_c^2},\qquad
+ w_v(Y)=\frac{\Gamma_0}{2\pi}
+ \left[g\!\left(Y-\tfrac{b_0}{2}\right)-g\!\left(Y+\tfrac{b_0}{2}\right)\right].
+\]
+\plot[.81]{leader_farwake_induced_velocity}{The dotted lines mark the vortex centers. The shaded interval covers the trailing wing at the selected lateral position.}
 
-The leader sheds a wake that, sufficiently far downstream, rolls up into a two-vortex system (2VS) of circulation $\pm\Gamma_0$ and spacing $b_0$, modeled with the low-order algebraic (Burnham-Hallock) vortex profile $\Gamma(r) = \Gamma_0 r^2/(r^2+r_c^2)$. The trailer flies at the same altitude as the vortex centers, at a chosen offset $d_s$ from the port vortex, and experiences a non-uniform upwash $w_v(y)$ from the 2VS.
+\clearpage
+\section{Trailer before trim}
+\subsection{Position relative to the wake}
+We assumed a lateral centerline separation of $(b_0+b)/2$, placing the nearer wingtip at the nearer vortex center. This sets $d_s=b/2=17.90$ m in Figure~1. The trailer centerline is at $Y_c=(b_0+b)/2=30.602$ m. We evaluated the wake directly at each $Y=Y_c+b\xi/2$. The nearer tip corresponds to $\xi=-1$ and the farther tip to $\xi=+1$.
+\plot[.79]{trailer_upwash}{At the nearer tip the local vortex induces zero vertical velocity and the other vortex gives a small downwash. The largest upwash occurs about one core radius from the tip.}
+Upwash peaked at 13.54 m/s near $\xi=-0.89$, compared with 2.00 m/s at midspan. We kept the vortices at a fixed height and neglected wake decay.
+\subsection{Change in angle of attack}
+At fixed $C_L=0.652950$, the geometric incidence decreased from $7.152\dg$ (leader) to $6.427\dg$ (trailer). Before trim, the effective incidence was higher near the vortex and lower over most of the opposite side.
+\plot[.79]{leader_vs_trailer_effective_aoa}{The change in local effective angle depends on both the external velocity and the downwash induced by the wing. The same normalization is used on both wings.}
+The additional load on the negative-$\xi$ side gave $M=-450\,183$ N\,m, corresponding to $C_M=-0.010731$.
 
-The homework is structured in three parts:
+\clearpage
+\section{Roll trim with antisymmetric ailerons}
+
+The ailerons extend from $|\xi|=0.70$ to 0.90 on each side. We smoothed the edges with a half-width $h=0.05$ to limit oscillations in the truncated sine series. With $t=\max(-1,\min(1,x/h))$,
+\[
+ H(x)=\tfrac12(1+t+\sin(\pi t)/\pi),\quad
+ F(\xi)=H(\xi-0.70)-H(\xi-0.90),\quad
+ f(\xi)=F(\xi)-F(-\xi).
+\]
+\plot[.72]{aileron_effectiveness_function}{A positive $\delta_a$ decreases the incidence on the side nearer the vortex and increases it on the opposite side.}
+\subsection{Simultaneous lift and roll constraints}
+Let $u_k$, $v_k$ and $d_k$ be the responses to unit incidence, the wake angle $w_v/U$ and the control shape $f$, respectively. Since $A_k=\alpha_w u_k+v_k+\tau\delta_a d_k$, the two constraints give
+\[
+\begin{bmatrix}u_1&\tau d_1\\u_2&\tau d_2\end{bmatrix}
+\begin{bmatrix}\alpha_w\\\delta_a\end{bmatrix}
+=\begin{bmatrix}2C_L^\ast/(\pi AR)-v_1\\-v_2\end{bmatrix}.
+\]
+
+With $\tau=0.050$, the linear model gave $\delta_a=+49.42\dg$. At $|f|=1$ the change in local incidence is $\tau\delta_a f=\pm2.47\dg$. The moment vanished to numerical precision at fixed lift. As the control input is antisymmetric, the geometric incidence remained at $6.427\dg$.
+\plot[.77]{trailer_span_loading_trim_vs_untrim}{The ailerons unload the negative-$\xi$ side and increase the load on the other side. The first moment of the load vanishes even though the distribution remains asymmetric.}
+
+\clearpage
+\section{Drag at equal lift}
+
+We integrated the local inclination of the aerodynamic force over the span. The downwash induced by the wing gives a positive contribution. An external upwash reduces the net drag where the local lift is positive.
+\[
+ \Dind
+ =\underbrace{\frac{\pi AR}{4}\sum_{k=1}^{N} k A_k^2}_{\text{self-induced}}
+ -\underbrace{AR\int_0^\pi G(\theta)\,\frac{w_v(\theta)}{U}
+             \sin\theta\,\diff\theta}_{\text{wake contribution subtracted}}.
+\]
+For each case we assumed $C_{D_0}=\Dind^{\,\mathrm{leader}}$ and calculated $D=qS(C_{D_0}+\Dind)$. The percentage reduction is $100(D_{\mathrm{leader}}-D)/D_{\mathrm{leader}}$.
+\begin{center}
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+ & \textbf{Leader} & \textbf{Untrimmed} & \textbf{Trimmed} \\
+\midrule
+Lift coefficient $C_L$ & 0.652950 & 0.652950 & 0.652950 \\
+Geometric incidence $\alpha_w$ & $7.152\dg$ & $6.427\dg$ & $6.427\dg$ \\
+Rolling moment $C_M$ & 0 & $-0.010731$ & $\approx 0$ \\
+Aileron deflection $\delta_a$ & $0\dg$ & $0\dg$ & $+49.42\dg$ \\
+\midrule
+Self-induced term & 0.01326347 & 0.01329638 & 0.01330162 \\
+External wake term & 0 & $-0.00885149$ & $-0.00834085$ \\
+Net $\Dind$ & 0.01326347 & 0.00444489 & 0.00496077 \\
+Total $C_D$ & 0.02652694 & 0.01770836 & 0.01822423 \\
+Total drag (N) & 31\,086.45 & 20\,752.11 & 21\,356.66 \\
+\midrule
+Total drag reduction & --- & 33.24\% & 31.30\% \\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\subsection{Effect of trim}
+The net induced drag coefficient rose from 0.00444489 (untrimmed) to 0.00496077 (trimmed). Trimming shifted load away from the strongest upwash, so the external wake term became less negative. Total drag rose from 20\,752.11 N to 21\,356.66 N, an increase of 604.55 N.
+
+The trimmed trailer had 62.60\% lower net induced drag than the leader. Since the common parasite drag was set equal to the leader's induced drag, the reduction in total drag was half as large, at 31.30\%.
+\subsection{Limits of the comparison}
+The required deflection of $+49.42\dg$ is a large extrapolation of the linear control law. The model excludes travel limits, flow separation and extra profile drag from deflection. These results apply at one idealized position. They do not establish achievable A320 trim or fuel savings.
+
+\clearpage
+\section{Numerical checks}
+\subsection{Resolution of the lifting line}
+We increased the number of interior stations and Fourier modes together. At each resolution we recomputed the circulation, vortex properties and trim. The last column gives the reduction in the trimmed trailer's total drag relative to the leader at that resolution.
+
+\begin{center}
+\begin{tabular*}{.97\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+$N$ & $b_0$ (m) & $r_c$ (m) & $\Dind$ (trimmed) & $\delta_a$ (deg) & Reduction (\%) \\
+\midrule
+51  & 25.3762 & 1.9742 & 0.0049650 & 49.425 & 31.2856\\
+101 & 25.3946 & 1.9701 & 0.0049620 & 49.388 & 31.2953\\
+201 & 25.4012 & 1.9686 & 0.0049611 & 49.409 & 31.2979\\
+401 & 25.4034 & 1.9681 & 0.0049608 & 49.414 & 31.2989\\
+801 & 25.4041 & 1.9680 & 0.0049608 & 49.416 & 31.2991\\
+\bottomrule
+\end{tabular*}
+\end{center}
+
+We used 801 modes for the reported values. From 401 to 801 modes, the change in deflection was below $0.01\dg$ and the change in total drag reduction was below 0.001 percentage points.
+\plot[.82]{combined_circulation}{All three circulation distributions give the same integrated lift. Trim changes the distribution primarily over the two ailerons.}
+\subsection{Force and symmetry checks}
 \begin{itemize}
-\item \textbf{Part I -- Leader aircraft}: characterize the leader (circulation, span loading, effective angle of attack, induced drag, Oswald efficiency) and its far wake (2VS parameters, induced velocity profile).
-\item \textbf{Part II -- Untrimmed trailer aircraft}: compute the trailer's response to the leader's upwash (circulation, span loading, effective angle of attack, induced drag), and the rolling moment it experiences.
-\item \textbf{Part III -- Trimmed trailer aircraft}: trim the trailer with an antisymmetric aileron deflection $\delta_a$ so that the rolling moment is zero, and quantify the resulting induced-drag benefit and the overall potential of commercial formation flight.
+\setlength{\itemsep}{3pt}
+\item Integrating $\rho U\Gamma$ over the span gave 765\,180 N in each case. The direct integrals of lift, rolling moment and net induced drag matched the modal coefficients within $10^{-11}$.
+\item With the wake removed, the trailer recovered the leader's circulation and the required aileron deflection was zero.
+\item Reflecting the formation about the leader's centerline reversed the signs of the untrimmed moment and the trim deflection. Lift and drag remained unchanged.
 \end{itemize}
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.75\textwidth]{../Figures/Study Case.png}
-\caption{Study case: leader and trailer aircraft, with the leader's rolled-up wake represented as a two-vortex system (2VS) of spacing $b_0$. The trailer is offset by $d_s$ relative to the port vortex.}
-\label{fig:studycase}
-\end{figure}
-
-\newpage
-
-\section{Introduction}
-
-This report is prepared for LMECA2323 - Aerodynamics of External Flow, Homework 2: Formation Flights (Teachers: G. Winckelmans, J.-B. Crismer; Student: Sanjana Rani).
-
-Formation flight is the practice of flying multiple aircraft in close, coordinated proximity so that a trailing aircraft benefits from the aerodynamic wake of a leading one. The concept is borrowed from migratory birds, which fly in V-formations to reduce individual energy expenditure over long distances, and has long been used in military and aerobatic contexts for tactical and display purposes.
-
-For commercial aviation, the interest is different: a trailing aircraft positioned correctly relative to the leader's wake experiences a favorable upwash that reduces the angle of attack -- and hence the induced drag -- needed to sustain the same lift. Over long cruise legs, even a modest percentage reduction in drag translates into meaningful fuel savings, making extended formation flight a candidate concept for reducing the environmental footprint of commercial aviation. This report evaluates that benefit quantitatively using simplified Prandtl Lifting-Line (PLL) theory, for a leader aircraft flying in free-stream conditions and a trailer surfing close to the leader's rolled-up wake (Figure~\ref{fig:studycase}).
-
-\section{Objectives}
-
-The objectives of this study are to compute, for a representative commercial aircraft:
-
-\begin{itemize}
-\item Circulation of the leader aircraft, and of the trailer aircraft in both untrimmed and trimmed conditions.
-\item Wing lift slope and angle of attack for the leader and trailer aircraft.
-\item Span loading distribution as a function of $\xi$ for the leader, and for the untrimmed and trimmed trailer.
-\item Effective angle of attack distribution for the leader and trailer aircraft.
-\item Induced drag coefficient for the leader aircraft and the trailer aircraft (untrimmed and trimmed).
-\item Oswald's efficiency of the leader aircraft.
-\item Characteristics of the leader's far wake (two-vortex system).
-\item Vertical velocity profile induced by the far wake, as a function of $\xi$.
-\item Rolling moment coefficient of the untrimmed trailer aircraft.
-\item Aileron deflection angle required to trim the trailer aircraft.
-\end{itemize}
-
-\section{Assumptions}
-
-The following assumptions are made throughout this study:
-
-\begin{itemize}
-\item The wing is represented as a single (1-dimensional) lifting line.
-\item Wing sweep is not considered.
-\item The wing taper ratio is kept within the typical commercial-aircraft range of 0.20-0.30.
-\item The 2D lift-curve slope is taken as $a_0 = 2\pi$ (thin-airfoil value), for both the true wing sections and the "pseudo wing sections" inside the fuselage.
-\item The wing (and the pseudo wing sections within the fuselage) is not twisted; the fuselage's effect on the chord distribution is neglected, i.e. the chord is taken as linearly tapered across the full span, fuselage included.
-\item The flow is inviscid and incompressible (potential-flow lifting-line theory); the flight condition is otherwise representative of cruise at high altitude.
-\item The leader's wake is assumed to be fully rolled up by the time it reaches the trailer, and is represented as a two-vortex system (2VS) using the low-order algebraic Burnham-Hallock vortex core model.
-\item The aileron effect on the local angle of attack is linearized through a constant effectiveness factor $\tau$, and its spanwise footprint is smoothed with a regularized Heaviside function to avoid Gibbs-type oscillations in the truncated Fourier series.
-\end{itemize}
-
-\section{Assumed Aircraft}
-
-The aircraft \textbf{Airbus A320} is considered for this study of formation flight, in cruise conditions:
-
-\begin{itemize}
-\item Altitude = 11,000 m
-\item Air density, $\rho$ = 0.310828 kg/m$^3$
-\item Cruise speed, $U_\infty$ = 248 m/s
-\item Weight, $W$ = 765,180 N
-\item Wing span, $b$ = 35.8 m
-\item Wing area, $S$ = 122.6 m$^2$
-\end{itemize}
-
-Important assumed/derived values:
-
-\textbf{Aspect ratio}: $$A_R = \frac{b^2}{S} = \frac{35.8^2}{122.6} = \mathbf{10.454}$$
-
-\textbf{Wing taper ratio} ($\Lambda$): chosen as $\Lambda = \mathbf{0.266}$, within the typical 0.20-0.30 range for a modern narrow-body commercial aircraft.
-
-\textbf{Coefficient of lift} ($C_L$): obtained by taking the aircraft in cruise, with lift equal to weight, giving $$C_L = \frac{W}{\tfrac12 \rho U_\infty^2 S} = \mathbf{0.653}.$$
-
-The corresponding mean aerodynamic chord is $\bar c = S/b = 3.425$ m, and the taper factor is $\lambda = (1-\Lambda)/(1+\Lambda) = 0.580$.
-
-\section{Analysis of Results}
-
-\subsection{Circulation}
-
-\textbf{Leader aircraft}: the circulation is calculated using Prandtl lifting-line theory. It is obtained by solving Prandtl's compatibility equation for the Fourier coefficients $b_n$ in $\Gamma(\theta) = U_\infty b\,\alpha_w \sum_n b_n \sin(n\theta)$.
-
-\textbf{Trailer aircraft (untrimmed)}: the circulation differs from that of the leader because the added coefficients $C_n$ (both odd and even) must now be included, to represent the uneven upwash induced by the leader's wake across the span.
-
-\textbf{Trailer aircraft (trimmed)}: the circulation differs further still, since the added coefficients $d_n$ (aileron response) must also be included alongside $C_n$.
-
-Figure~\ref{fig:circ_all} shows all three circulation distributions together: high at the center and tapering symmetrically to each tip. The untrimmed trailer's circulation is slightly higher than the leader's over most of the span (it flies at a marginally higher effective angle of attack, favorable upwash included) and skewed toward the vortex side of the wing; the trimmed trailer's circulation is nearly indistinguishable from the untrimmed one, since the aileron trim correction is a small antisymmetric perturbation.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.65\textwidth]{../Figures/extracted/combined_circulation.png}
-\caption{Circulation distribution over the wing span: leader vs. untrimmed trailer vs. trimmed trailer.}
-\label{fig:circ_all}
-\end{figure}
-
-\subsection{Wing lift slope for leader aircraft}
-
-The finite-wing lift slope is obtained from the classical correction to the 2D lift-curve slope, $$\frac{dC_L}{d\alpha} = \frac{a_0}{1+a_0/(\pi A_R)} = 5.274\ \text{/rad}.$$ This reduction from the 2D value $a_0=2\pi=6.283$/rad reflects the finite-span induced-downwash effect, and is used identically for both the leader and the trailer, since both share the same wing geometry.
-
-\subsection{Wing angle of attack}
-
-\textbf{Leader aircraft}: the lift coefficient obtained from the cruise condition ($C_L=0.653$) must be the same for the trailer aircraft. Using $C_L$ and the wing lift slope, the leader's geometric angle of attack is found to be $\alpha_w = \mathbf{7.09^\circ}$.
-
-\textbf{Trailer aircraft (untrimmed)}: $C_L$ is the same as for the leader, but the angle of attack differs because the compatibility equation now also carries the $C_n$ term (upwash contribution). The trailer's geometric angle of attack is found to be $\alpha_w = \mathbf{7.28^\circ}$, slightly higher than the leader's since the extra lift from the favorable upwash must be balanced to keep $C_L$ unchanged.
-
-\textbf{Trailer aircraft (trimmed)}: the angle of attack is unchanged from the untrimmed case ($\alpha_w=7.28^\circ$), since the trim solution only adds the antisymmetric $d_n$ (aileron) terms, which carry zero net lift and therefore do not affect $\alpha_w$.
-
-\subsection{Span loading}
-
-\textbf{Leader aircraft}: the span loading $K(\xi) = (2/(U_\infty\bar c))\Gamma(\xi)$ is highest at the wing center and tapers toward the tips, close to the elliptical ideal.
-
-\textbf{Trailer aircraft (untrimmed)}: compared to the leader, the untrimmed trailer has more loading toward the vortex (port) side of the wing, due to the induced upwash from the leader's far wake.
-
-\textbf{Trailer aircraft (trimmed)}: trimming with the antisymmetric aileron deflection redistributes the loading between the two sides of the wing to cancel the rolling moment; the correction is a small antisymmetric perturbation on top of the untrimmed loading, and is barely distinguishable from it at this scale.
-
-Figure~\ref{fig:K_all} plots all three span loading distributions on the same axes, with distinct line styles and markers so that the (very close) untrimmed and trimmed trailer curves both remain visible.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.65\textwidth]{../Figures/extracted/combined_span_loading.png}
-\caption{Span loading distribution over the wing span: leader vs. untrimmed trailer vs. trimmed trailer.}
-\label{fig:K_all}
-\end{figure}
-
-\subsection{Effective angle of attack}
-
-\textbf{Leader aircraft}: the geometric angle of attack is not equal to the effective angle of attack, since the downwash induced by the wing's own trailing vortices must be subtracted, $\alpha_e(\xi) = \alpha_w - \epsilon(\xi)$ (Figure~\ref{fig:aoa_LT}, red curve). The distribution first increases away from the center and then decreases sharply near the wing tips: near the tip, the finite wing's trailing-vortex system produces a strong local downwash that a real aircraft would normally mitigate with winglets, but which is not modeled here.
-
-\textbf{Trailer aircraft (untrimmed)}: the trailer's effective angle of attack additionally includes the induced upwash angle $\alpha_v(\xi)$ from the leader's wake, $\alpha_e(\xi) = (\alpha_w+\alpha_v(\xi)) - \epsilon(\xi)$. Figure~\ref{fig:aoa_LT} compares it to the leader's: the trailer sits at a consistently higher effective angle of attack across most of the span, with a stronger effect toward the vortex (port) side, confirming the favorable interference of the leader's wake.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.6\textwidth]{../Figures/extracted/leader_vs_trailer_effective_aoa.png}
-\caption{Effective angle of attack: leader vs. (untrimmed) trailer aircraft.}
-\label{fig:aoa_LT}
-\end{figure}
-
-\subsection{Induced drag coefficient and Oswald's efficiency}
-
-The induced drag coefficient is the drag associated with the lift produced by the finite wing (via the trailing-vortex system).
-
-\textbf{Leader aircraft}: the induced drag coefficient is found to be $C_{D_i} = 0.01327$.
-
-\textbf{Trailer aircraft (untrimmed)}: the induced drag coefficient is found to be $C_{D_i}=0.01191$, about 10\% lower than the leader's.
-
-\textbf{Trailer aircraft (trimmed)}: the induced drag coefficient is found to be $C_{D_i}=0.01191$, essentially unchanged from the untrimmed case, since the trim correction is a small, purely antisymmetric perturbation to an already near-optimal loading.
-
-Seeing these results, the induced drag is reduced for the trailer relative to the leader, confirming the aerodynamic benefit of formation flight, with the trim penalty being negligible.
-
-The Oswald efficiency of the leader, obtained from the drag-polar relation $e = C_L^2/(\pi A_R C_{D_i})$, is $e = \mathbf{0.979}$, close to unity, reflecting the near-elliptical span loading of Figure~\ref{fig:K_all}.
-
-\subsection{Far wake}
-
-The leader aircraft sheds a wake that rolls up, sufficiently far downstream, into a two-vortex system (2VS) of circulation $\pm\Gamma_0$ and spacing $b_0$. The 2VS parameters are obtained from the rolled-up port half of the shed vortex sheet, using conservation of the linear impulse (vertical momentum) for the vortex spacing, and conservation of cross-flow kinetic energy (Burnham-Hallock model) for the core radius $r_c$. The resulting far-wake characteristics are: $\Gamma_0/(U_\infty b) = 0.044$, span loading factor $s = b_0/b = 0.740$, and core radius ratio $r_c/b = 0.048$ (i.e. $b_0 = 26.499$ m and $r_c \approx 1.72$ m).
-
-\subsection{Vertical velocity profile}
-
-Using the Burnham-Hallock vortex model for the far-wake 2VS, the induced vertical (upwash/downwash) velocity is computed as a function of $\xi$ along a line through the vortex centers, at the same altitude as the trailer aircraft. The induced vertical velocity peaks just outside each vortex core, is downward (negative) between the two vortices, and decays away from the 2VS on either side, as shown in Figure~\ref{fig:farwake_wv}.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.6\textwidth]{../Figures/extracted/leader_farwake_induced_velocity.png}
-\caption{Vertical velocity distribution induced by the far-wake two-vortex system of the leader aircraft.}
-\label{fig:farwake_wv}
-\end{figure}
-
-\subsection{Rolling moment in trailer aircraft}
-
-The untrimmed trailer aircraft experiences a rolling moment because the leader's wake induces a non-uniform upwash across its span (stronger on the vortex side than on the far side), unbalancing the spanwise loading. Using the rolling-moment integral $M=\rho U_\infty (b^2/4)\int_0^\pi \Gamma(\theta)\cos\theta\sin\theta\,d\theta$ together with the dynamic pressure, the rolling moment coefficient of the untrimmed trailer is found to be $C_M = \mathbf{1.2\times10^{-4}}$. This moment must be counteracted with the ailerons for the trailer to fly in trimmed (wings-level) conditions.
-
-\subsection{Aileron deflection}
-
-\textbf{Trailer aircraft (trimmed)}: to counter the rolling moment found in Section~5.9, ailerons are deflected antisymmetrically -- located between $0.70\le|\xi|\le0.90$ on each half of the wing, with control effectiveness factor $\tau=0.050$. To avoid Gibbs-type oscillations from the discontinuous aileron edges in the truncated Fourier series, the aileron effectiveness function $f(\xi)$ is smoothed over a length $2\varepsilon$ (with $\varepsilon=0.05$) using a regularized Heaviside function (Figure~\ref{fig:f_xi}); a second linear system is then solved for the added coefficients $d_n$.
-
-By linearity of the compatibility equation, the rolling moment varies linearly with the deflection, $M(\delta_a) = M_{untrimmed} + \tau\delta_a M_d$, and setting $M(\delta_a)=0$ gives the required deflection angle to bring the aircraft to a stable (trimmed) condition: $$\delta_a = \mathbf{-0.54^\circ}.$$ This small deflection is consistent with the small rolling moment being corrected. The resulting rolling moment coefficient after trim is $C_M \approx 2\times10^{-18}$, i.e. zero to numerical precision, confirming the trim solution.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.6\textwidth]{../Figures/extracted/aileron_effectiveness_function.png}
-\caption{Smoothed, antisymmetric aileron effectiveness function f(xi) used for trimming the trailer aircraft.}
-\label{fig:f_xi}
-\end{figure}
-
-\section{Conclusion}
-
-We have considered formation flight in this project, computing the aerodynamic effect of the leader aircraft's wake on a trailing aircraft using Prandtl lifting-line theory. The leader's circulation and span loading, symmetric about the wing center, were first obtained, followed by the leader's rolled-up far wake represented as a two-vortex system ($b_0/b=0.740$, $r_c/b=0.048$). The trailer aircraft, surfing close to that wake, was shown to fly at a lower induced drag coefficient than the leader even before trimming (a reduction of about 10\%), because the favorable upwash increases its effective angle of attack. A small antisymmetric aileron deflection ($\delta_a=-0.54^\circ$) was found to trim out the resulting rolling moment ($C_M=1.2\times10^{-4}$ untrimmed) at a negligible additional drag penalty.
-
-Assuming a parasitic drag coefficient equal to the leader's induced drag coefficient (as instructed), the trimmed trailer's total drag coefficient ($C_D=0.02518$) is found to be about \textbf{5.1\% lower} than the leader's ($C_D=0.02653$). This confirms that formation flight has clear aerodynamic advantages: the lift produced by the leader aircraft has a positive impact on the trailer aircraft, whose induced drag is reduced for the same lift. This reduced drag directly translates into lower fuel consumption and extended range for the trailing aircraft, supporting formation flight as a potential fuel-saving concept for commercial aviation.
-
 \end{document}
