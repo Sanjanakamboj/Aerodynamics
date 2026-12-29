@@ -30,6 +30,26 @@ polar sweep at Re=1,000,000, sanity-checks the wrapper against a second
 Reynolds number, and computes a Cp distribution at the best-L/D angle --
 saving everything into `Airfoils/NACA 2412/`.
 
+## Optimize an airfoil at fixed lift
+
+Find the lowest-drag section at fixed lift. Default runs compare against NACA 2412 at Re = 200,000, Mach 0.044 and Cl = 0.49, requiring |Cm| ≤ 0.10 and nominal thickness between 12% and 14% of chord.
+
+Open [Actions → Airfoil Optimization](https://github.com/Sanjanakamboj/Aerodynamics/actions/workflows/airfoil-optimization.yml) → **Run workflow** on `main`. Enter thickness inputs as chord fractions, set `mode` to `grid`, `de` or `both`, and download `airfoil-optimization-results`.
+
+- `grid` tests 51 NACA four-digit sections by default across each whole percentage thickness in the interval, using 1–4% camber at 20%, 30%, 40% or 50% chord and one symmetric section per thickness.
+- `de` runs differential evolution on continuous NACA parameters (0–6% camber, 20–60% chord position, chosen thickness range) with a default seed of 42 and a default limit of six generations.
+- `both` seeds the continuous search with the best feasible `grid` section when available.
+
+The sweep runs from −4° to 9° and evaluates drag at target lift on the rising branch, interpolating only across adjacent converged points. Compare the initial sweep (160 panels, 0.5° steps) and the finalist checks (200 panels, 0.25° steps) in `summary.md`. Use `comparison.pdf` to compare the sections and their drag polars. Check `history.csv` for rejections and `best.dat` for the lowest-drag verified shape. The job fails if no candidate is verified. Treat results as 2D XFOIL estimates. Reaching the generation limit does not establish convergence.
+
+Run locally in this folder with Python 3.12, a new or empty output directory, and XFOIL on `PATH` or `XFOIL_BIN` set to the absolute executable path.
+
+```bash
+python -m pip install -r requirements-optimization.txt
+python -m pytest -q tests
+python optimize_airfoil.py --mode both --output-dir optimization_results
+```
+
 ## Structure
 
 - **`get_airfoil.py`** -- main entry point (see above)
