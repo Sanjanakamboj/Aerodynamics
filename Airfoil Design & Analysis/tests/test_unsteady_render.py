@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from unsteady import ANGLES
+from unsteady import ANGLES, STALL_ANGLES
 from unsteady.render import comparison_movie, render
 
 
@@ -71,11 +71,18 @@ def test_movie(tmp_path):
         > 5
     )
 
-    for a in ANGLES:
+    for a in set(ANGLES) | set(STALL_ANGLES):
         sub = tmp_path / f"a{a}"
         sub.mkdir()
         shutil.copyfile(tmp_path / "wake.mp4", sub / "wake.mp4")
     comparison_movie(tmp_path)
+    _check_panels(ffmpeg, tmp_path, len(sample[3]), rows=5, cols=1)
+    comparison_movie(tmp_path, STALL_ANGLES)
+    _check_panels(ffmpeg, tmp_path, len(sample[3]), rows=3, cols=3)
+
+
+def _check_panels(ffmpeg, tmp_path, count, rows, cols):
+    # Remove the 82-pixel header and decode each 840 x 296 tile at 1/8 size.
     decoded = subprocess.check_output(
         [
             ffmpeg,
@@ -84,7 +91,7 @@ def test_movie(tmp_path):
             "-i",
             str(tmp_path / "comparison.mp4"),
             "-vf",
-            "scale=84:156",
+            "crop=iw:ih-82:0:82,scale=iw/8:ih/8",
             "-pix_fmt",
             "rgb24",
             "-f",
@@ -92,4 +99,8 @@ def test_movie(tmp_path):
             "-",
         ]
     )
-    assert len(decoded) == len(sample[3]) * 84 * 156 * 3
+    tiles = np.frombuffer(decoded, dtype=np.uint8).reshape(
+        count, rows, 37, cols, 105, 3
+    )
+    changes = np.abs(tiles[0].astype(float) - tiles[-1])
+    assert np.all(changes[:, :, :, 52:].mean(axis=(1, 3, 4)) > 5)

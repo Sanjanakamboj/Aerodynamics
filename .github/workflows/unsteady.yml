@@ -2,6 +2,12 @@ name: RC 596 unsteady wake
 
 on:
   workflow_dispatch:
+    inputs:
+      sweep:
+        description: 'Overview (4°, 8°, 12°, 16°, 20°) or stall (12° to 20° in 1° steps)'
+        type: choice
+        default: overview
+        options: [overview, stall]
   pull_request:
     branches: [main]
     paths:
@@ -18,12 +24,15 @@ defaults:
     working-directory: 'Airfoil Design & Analysis'
 
 env:
+  SWEEP: ${{ github.event_name == 'pull_request' && 'stall' || inputs.sweep || 'overview' }}
   MPLBACKEND: Agg
   OPENBLAS_NUM_THREADS: '1'
   OMP_NUM_THREADS: '2'
 
 jobs:
   prepare:
+    outputs:
+      angles: ${{ steps.plan.outputs.angles }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -41,6 +50,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends libglu1-mesa libxrender1 libxcursor1 libxft2 libxinerama1
           python -m pip install -r requirements-optimization.txt gmsh==4.15.2
           python -m unsteady --prepare
+      - name: Select angles for this sweep
+        id: plan
+        run: |
+          angles=$(python -m unsteady --sweep "$SWEEP" --plan)
+          echo "angles=$angles" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: grid-rc596
@@ -55,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        angle: [4, 8, 12, 16, 20]
+        angle: ${{ fromJSON(needs.prepare.outputs.angles) }}
     env:
       ANGLE: ${{ matrix.angle }}
     steps:
@@ -85,7 +99,7 @@ jobs:
           path: 'Airfoil Design & Analysis/unsteady_results/grid'
       - name: Run physical time steps and animate the post-startup wake
         run: |
-          SU2_CFD="$PWD/bin/SU2_CFD" python -u -m unsteady --angle "$ANGLE"
+          SU2_CFD="$PWD/bin/SU2_CFD" python -u -m unsteady --sweep "$SWEEP" --angle "$ANGLE"
           film="unsteady_results/a$ANGLE/wake.mp4"
           frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$film")
           test "$frames" = 600
@@ -121,10 +135,10 @@ jobs:
           python -m pip install -r requirements-optimization.txt
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-          for angle in 4 8 12 16 20; do
-            mv "unsteady_results/wake-$angle" "unsteady_results/a$angle"
+          for folder in unsteady_results/wake-*; do
+            mv "$folder" "unsteady_results/a${folder##*-}"
           done
-          python -m unsteady --summary
+          python -m unsteady --sweep "$SWEEP" --summary
           frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 unsteady_results/comparison.mp4)
           test "$frames" = 600
           cat unsteady_results/summary.md >> "$GITHUB_STEP_SUMMARY"

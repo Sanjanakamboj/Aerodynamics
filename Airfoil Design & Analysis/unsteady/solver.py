@@ -13,11 +13,11 @@ from cfd.mesh import _domain, _fields, _quality
 from cfd.solver import configuration
 from optimization.refine import RC596
 
-from . import ANGLES, DT, RE, STEPS, STRIDE
+from . import DT, RE, STEPS, STRIDE, SUPPORTED_ANGLES
 
 
 def build_config(angle, steps=STEPS, dt=DT, stride=STRIDE):
-    if angle not in ANGLES or steps < 2 or not 0 < dt <= 0.05 or stride < 1:
+    if angle not in SUPPORTED_ANGLES or steps < 2 or not 0 < dt <= 0.05 or stride < 1:
         raise ValueError("Invalid unsteady case")
     # Keep Phase 7's fully turbulent model, units and spatial methods.
     # Replace its steady controls and velocity together, without relaxing
