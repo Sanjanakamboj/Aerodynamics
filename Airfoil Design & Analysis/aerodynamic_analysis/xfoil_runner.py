@@ -96,9 +96,14 @@ def _resolve_airfoil_dat(airfoil_spec: str, tmp_path: Path) -> Path:
 
 
 def _build_script(
-    req: PolarRequest, polar_name: str, airfoil_name: str, *, target_cl: float | None = None
+    req: PolarRequest,
+    polar_name: str,
+    airfoil_name: str,
+    *,
+    target_cl: float | None = None,
+    target_cls: tuple[float, ...] | None = None,
 ) -> str:
-    """Construct XFoil commands for an angle sweep or one fixed-lift solve.
+    """Construct XFoil commands for an angle sweep or fixed-lift solves.
 
     All filenames passed to XFoil here (polar_name, airfoil_name) must be
     *bare relative names*, not absolute paths. XFoil stores filenames in a
@@ -152,13 +157,19 @@ def _build_script(
     lines.append(polar_name)
     lines.append("")
 
-    if target_cl is None:
+    if target_cl is not None and target_cls is not None:
+        raise ValueError("Specify either target_cl or target_cls")
+    if target_cl is None and target_cls is None:
         lines.append(f"ASEQ {req.alpha_start:.2f} {req.alpha_end:.2f} {req.alpha_step:.2f}")
     else:
-        cl = float(target_cl)
-        if not math.isfinite(cl):
-            raise ValueError("target_cl must be finite")
-        lines.append(f"CL {cl:.10g}")
+        targets = (target_cl,) if target_cls is None else target_cls
+        if not targets:
+            raise ValueError("target_cls cannot be empty")
+        for value in targets:
+            cl = float(value)
+            if not math.isfinite(cl):
+                raise ValueError("Lift targets must be finite")
+            lines.append(f"CL {cl:.10g}")
 
     lines.append("PACC")  # close polar accumulation, flush file
 
@@ -292,10 +303,15 @@ def _parse_polar_file(polar_file: Path) -> pd.DataFrame:
 
 
 def run_polar(
-    req: PolarRequest, timeout: float = 60.0, *, target_cl: float | None = None
+    req: PolarRequest,
+    timeout: float = 60.0,
+    *,
+    target_cl: float | None = None,
+    target_cls: tuple[float, ...] | None = None,
 ) -> pd.DataFrame:
     """
-    Sweep angles, or request one viscous operating point at target_cl.
+    Sweep angles, solve at target_cl, or run successive CL commands for target_cls.
+    XFOIL omits failed points. Match rows by CL before scoring a sequence.
     Return the actual converged results as a DataFrame with columns:
     alpha, CL, CD, CDp, CM, Top_Xtr, Bot_Xtr
     """
@@ -308,7 +324,9 @@ def run_polar(
         # temp dir (cwd=tmp_path) and only ever hand it short relative names.
         airfoil_path = _resolve_airfoil_dat(req.airfoil, tmp_path)
 
-        script = _build_script(req, polar_file.name, airfoil_path.name, target_cl=target_cl)
+        script = _build_script(
+            req, polar_file.name, airfoil_path.name, target_cl=target_cl, target_cls=target_cls
+        )
 
         result = subprocess.run(
             [XFOIL_BIN],

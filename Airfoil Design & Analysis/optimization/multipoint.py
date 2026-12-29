@@ -1,4 +1,4 @@
-"""Optimize one CST section for five lift coefficients relative to CST 638."""
+"""Compare CST sections at five lifts and either one or three Reynolds numbers."""
 
 import json
 from concurrent.futures import ThreadPoolExecutor
@@ -17,9 +17,9 @@ from geometry_generator.cst import (
     cst_param_bounds,
 )
 
-from .cst import POPULATION, _initial_population, _screen_cl, _shortlist
+from .cst import POPULATION, _initial_population, _screen_cl, _screen_lifts, _shortlist
 from .multipoint_report import write_report
-from .search import _simulate, evaluate_polar
+from .search import _simulate, evaluate_polar, reynolds_grid
 
 # GitHub Actions 52543704255, winner.cst. Refitting the rounded DAT changes the nose.
 CST638 = CSTDesign(
@@ -58,6 +58,44 @@ SEED = CSTSeed(
     max_error=0.0,
     le_weight=CST638.le_weight,
 )
+# GitHub Actions 52547478813, winner.cst. Preserve the original reference even
+# when the requested thickness interval clips the first population member.
+MP1227 = CSTDesign(
+    name="MP 1227",
+    au=np.array(
+        [
+            0.16330541769925336,
+            0.2228376777372324,
+            0.2055713073449581,
+            0.20578580835966065,
+            0.22993322030699478,
+            0.2894976576035164,
+        ]
+    ),
+    al=np.array(
+        [
+            -0.16330541769925336,
+            -0.15633783885799035,
+            -0.032792719456850014,
+            -0.07425203985631003,
+            -0.00390152496300028,
+            0.007495671990089464,
+        ]
+    ),
+    te_mid=0.0,
+    te_gap=0.0025045043181500743,
+    le_weight=0.1481633730417433,
+)
+ROBUST_SEED = CSTSeed(
+    MP1227.au,
+    MP1227.al,
+    MP1227.te_mid,
+    MP1227.te_gap,
+    ref_t=0.12019921508716748,
+    rms_error=0.0,
+    max_error=0.0,
+    le_weight=MP1227.le_weight,
+)
 MESHES = ((200, 0.25), (240, 0.1))
 
 
@@ -67,11 +105,13 @@ def target_lifts(center):
     return tuple(round(center + offset, 12) for offset in (-0.10, -0.05, 0, 0.05, 0.10))
 
 
-def score_multipoint(candidate, reference):
-    """Rows are matched panel settings, columns are the five requested lift values."""
+def score_multipoint(candidate, reference, *, robust=False, verify=None):
+    """Compare like resolutions before averaging over operating points."""
     cd, ref = np.asarray(candidate, dtype=float), np.asarray(reference, dtype=float)
-    if cd.shape != ref.shape or cd.shape not in ((1, 5), (2, 5)):
-        raise ValueError("Expected five matched drag values per panel setting")
+    shape = (3, 5) if robust else (5,)
+    panels = (1, 2) if verify is None else ((2,) if verify else (1,))
+    if cd.shape != ref.shape or cd.shape[1:] != shape or cd.shape[0] not in panels:
+        raise ValueError(f"Expected matched panel settings with drag grid {shape}")
     if not (np.isfinite(cd).all() and np.isfinite(ref).all() and cd.min() > 0 and ref.min() > 0):
         raise ValueError("Only finite positive drag values may be scored")
     ratios = np.max(cd / ref, axis=0)
@@ -86,36 +126,49 @@ def score_multipoint(candidate, reference):
 
 def _reason(points, lifts):
     return ", ".join(
-        f"{cl:g} {point.reason or 'missing'}"
+        f"{cl} {point.reason or 'missing'}"
         for cl, point in zip(lifts, points, strict=True)
         if not point.feasible
     )
 
 
-def _screen(design, configs, runner, executor):
-    # Isolate each lift solve. No boundary-layer state is carried across lift targets.
-    return list(executor.map(lambda cfg: _screen_cl(design, cfg, runner), configs))
-
-
-def _search(cfg, runner, lifts, history):
+def _search(cfg, runner, lifts, history, reference, seed, settings):
     bounds = cst_param_bounds(cfg.t_min, cfg.t_max)
     rng = np.random.default_rng(cfg.seed)
-    initial = _initial_population(SEED, bounds, rng)
-    configs = [replace(cfg, target_cl=cl) for cl in lifts]
-    with ThreadPoolExecutor(max_workers=len(lifts)) as pool:
-        ref = _screen(CST638, configs, runner, pool)
-        reason = _reason(ref, lifts)
+    initial = _initial_population(seed, bounds, rng)
+    robust = cfg.mode == "robust"
+    if robust:
+        # MP 1227 is close to the lower thickness bound. Include small local
+        # variations alongside the original medium and broad search samples.
+        initial[1:12] = initial[0] + 0.2 * (initial[1:12] - initial[0])
+    configs = settings if robust else [replace(cfg, target_cl=cl) for cl in lifts]
+    tags = [f"{c.reynolds}_{cl:g}" if robust else f"{cl:g}" for c in settings for cl in lifts]
+    with ThreadPoolExecutor(max_workers=len(configs)) as pool:
+
+        def screen(design):
+            if robust:
+                groups = pool.map(lambda c: _screen_lifts(design, c, runner, lifts), configs)
+                return [p for group in groups for p in group]
+            return list(pool.map(lambda c: _screen_cl(design, c, runner), configs))
+
+        def drag(points):
+            values = np.array([p.cd for p in points])
+            return values.reshape(1, 3, 5) if robust else values.reshape(1, 5)
+
+        ref = screen(reference)
+        reason = _reason(ref, tags)
         if reason:
-            return None, f"CST 638 screening failed at Cl {reason}"
-        ref_cd = [[p.cd for p in ref]]
+            return None, f"{reference.name} screening failed at {reason}"
+        ref_cd = drag(ref)
+        prefix = "RC" if robust else "MP"
 
         def objective(vec):
             idx = len(history)
-            design = build_cst_design(SEED, vec, f"MP {idx + 1}")
+            design = build_cst_design(seed, vec, f"{prefix} {idx + 1}")
             valid, why, geom = check_cst_constraints(design, cfg.t_min, cfg.t_max)
             row = dict(
                 name=design.name,
-                stage="multipoint",
+                stage=cfg.mode,
                 generation=idx // POPULATION,
                 params=vec.tolist(),
                 feasible=False,
@@ -126,14 +179,16 @@ def _search(cfg, runner, lifts, history):
             history.append(row)
             if not valid:
                 return np.inf
-            points = _screen(design, configs, runner, pool)
-            for cl, point in zip(lifts, points, strict=True):
-                row[f"cd_{cl:g}"] = point.cd
-                row[f"cm_{cl:g}"] = point.cm
-            row["reason"] = _reason(points, lifts)
+            points = screen(design)
+            for tag, point in zip(tags, points, strict=True):
+                row[f"cd_{tag}"] = point.cd
+                row[f"cm_{tag}"] = point.cm
+            row["reason"] = _reason(points, tags)
             if row["reason"]:
                 return np.inf
-            row.update(score_multipoint([[p.cd for p in points]], ref_cd), feasible=True)
+            row.update(
+                score_multipoint(drag(points), ref_cd, robust=robust, verify=False), feasible=True
+            )
             return row["score"]
 
         result = differential_evolution(
@@ -143,7 +198,7 @@ def _search(cfg, runner, lifts, history):
             rng=rng,
             maxiter=cfg.de_maxiter,
             polish=False,
-            tol=0.001,
+            tol=0.0002 if robust else 0.001,
             disp=True,
         )
     return {
@@ -155,8 +210,8 @@ def _search(cfg, runner, lifts, history):
     }, ""
 
 
-def _verify(design, cfg, runner, lifts, reference=None):
-    """Reuse a full rising polar for every target at a given resolution."""
+def _sweep_pair(design, cfg, runner, lifts):
+    """Reuse a full rising polar for each lift target at the same Re and resolution."""
     points = [{"cl": cl} for cl in lifts]
     failures = []
     polars = []
@@ -172,6 +227,21 @@ def _verify(design, cfg, runner, lifts, reference=None):
             failures.append(f"{panels} panels at Cl {reason}")
         for point, m in zip(points, metrics, strict=True):
             point.update({prefix + key: getattr(m, key) for key in ("alpha", "cd", "cm")})
+    return points, polars, failures
+
+
+def _verify(design, cfg, runner, lifts, settings, reference=None):
+    robust = cfg.mode == "robust"
+    points, polars, failures = [], {}, []
+    with ThreadPoolExecutor(max_workers=len(settings)) as pool:
+        results = pool.map(lambda c: _sweep_pair(design, c, runner, lifts), settings)
+        for current, (group, sweeps, errors) in zip(settings, results, strict=True):
+            if robust:
+                for point in group:
+                    point["reynolds"] = current.reynolds
+            points.extend(group)
+            polars[current.reynolds] = sweeps
+            failures.extend(f"Re {current.reynolds} {err}" for err in errors)
 
     eligible, why, geom = check_cst_constraints(design, cfg.t_min, cfg.t_max)
     if not eligible and reference is not None:
@@ -179,7 +249,7 @@ def _verify(design, cfg, runner, lifts, reference=None):
     row = {
         "name": design.name,
         "stage": "verify",
-        "origin": "baseline" if reference is None else "multipoint",
+        "origin": "baseline" if reference is None else cfg.mode,
         "cst": design.geometry().meta,
         "m": geom["c_max"],
         "p": geom["x_c"],
@@ -193,30 +263,40 @@ def _verify(design, cfg, runner, lifts, reference=None):
     if not failures:
 
         def drag(records):
-            return [[p[k] for p in records] for k in ("cd", "refined_cd")]
+            values = np.array([[p[k] for p in records] for k in ("cd", "refined_cd")])
+            return values.reshape(2, 3, 5) if robust else values
 
         row.update(
-            score_multipoint(drag(points), drag(reference["points"] if reference else points))
+            score_multipoint(
+                drag(points),
+                drag(reference["points"] if reference else points),
+                robust=robust,
+                verify=True,
+            )
         )
     return row, polars
 
 
 def run_multipoint_optimization(cfg, out, runner):
     lifts = target_lifts(cfg.target_cl)
-    baseline, baseline_polars = _verify(CST638, cfg, runner, lifts)
-    polars = {CST638.name: baseline_polars}
+    robust = cfg.mode == "robust"
+    reference, seed = (MP1227, ROBUST_SEED) if robust else (CST638, SEED)
+    reynolds = reynolds_grid(cfg.reynolds) if robust else (cfg.reynolds,)
+    settings = [replace(cfg, reynolds=re) for re in reynolds]
+    baseline, baseline_polars = _verify(reference, cfg, runner, lifts, settings)
+    polars = {reference.name: baseline_polars}
     history, checks, verified = [], [baseline], []
     if baseline["feasible"]:
-        evolution, status = _search(cfg, runner, lifts, history)
+        evolution, status = _search(cfg, runner, lifts, history, reference, seed, settings)
     else:
-        evolution, status = None, f"CST 638 verification failed. {baseline['reason']}"
+        evolution, status = None, f"{reference.name} verification failed. {baseline['reason']}"
 
     # Don't count a copy of the starting section as an independently verified challenger.
-    ref_vec = np.r_[SEED.ref_t, np.zeros(10)]
+    ref_vec = np.r_[seed.ref_t, np.zeros(10)]
     candidates = (r for r in history if not np.allclose(r["params"], ref_vec, rtol=0, atol=1e-10))
-    for row in _shortlist(candidates, score="score", separation=0.002):
-        design = build_cst_design(SEED, row["params"], row["name"])
-        check, sweeps = _verify(design, cfg, runner, lifts, baseline)
+    for row in _shortlist(candidates, score="score", separation=0.0005 if robust else 0.002):
+        design = build_cst_design(seed, row["params"], row["name"])
+        check, sweeps = _verify(design, cfg, runner, lifts, settings, baseline)
         check.update(screening_score=row["score"], generation=row["generation"])
         checks.append(check)
         if check["feasible"]:
@@ -230,12 +310,13 @@ def run_multipoint_optimization(cfg, out, runner):
         status = "Selected the lowest verified multipoint score."
         if baseline["eligible"] and winner["score"] >= 1:
             winner = baseline
-            status = "Retained CST 638. No verified challenger improved the score."
+            status = f"Retained {reference.name}. No verified challenger improved the score."
     elif not status:
         status = "No distinct candidate passed multipoint verification."
 
     summary = {
         "config": asdict(cfg),
+        "reynolds_grid": list(reynolds),
         "targets": list(lifts),
         "baseline": baseline,
         "winner": winner,
@@ -257,9 +338,11 @@ def run_multipoint_optimization(cfg, out, runner):
         if row is None:
             continue
         CSTDesign(row["name"], **row["cst"]).geometry().export_dat(out / f"{label}.dat")
-        for suffix, df in zip(("", "_refined"), polars[row["name"]], strict=True):
-            if df is not None:
-                df.to_csv(out / f"{label}{suffix}_polar.csv", index=False)
+        for re, sweeps in polars[row["name"]].items():
+            tag = f"_Re{re}" if robust else ""
+            for suffix, df in zip(("", "_refined"), sweeps, strict=True):
+                if df is not None:
+                    df.to_csv(out / f"{label}{tag}{suffix}_polar.csv", index=False)
     if verified:
         CSTDesign(verified[0]["name"], **verified[0]["cst"]).geometry().export_dat(
             out / "best_cst.dat"
