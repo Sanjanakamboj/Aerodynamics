@@ -34,7 +34,7 @@ saving everything into `Airfoils/NACA 2412/`.
 
 Find the lowest-drag section at fixed lift. Default runs compare against NACA 2412 at Re = 200,000, Mach 0.044 and Cl = 0.49, requiring |Cm| ≤ 0.10 and nominal thickness between 12% and 14% of chord.
 
-Open [Actions → Airfoil Optimization](https://github.com/Sanjanakamboj/Aerodynamics/actions/workflows/airfoil-optimization.yml) → **Run workflow** on `main`. Enter thickness inputs as chord fractions, select a search mode and download `airfoil-optimization-results`. For `cst`, see [Phase 3](#phase-3-refine-de-216-with-cst) below.
+Open [Actions → Airfoil Optimization](https://github.com/Sanjanakamboj/Aerodynamics/actions/workflows/airfoil-optimization.yml) → **Run workflow** on `main`. Enter thickness inputs as chord fractions, select a search mode and download `airfoil-optimization-results`. See [Phase 3](#phase-3-refine-de-216-with-cst) for `cst` and [Phase 4](#phase-4-compare-multipoint-cst-designs-with-cst-638) for `multipoint`.
 
 ### NACA search modes
 
@@ -60,6 +60,18 @@ XFOIL screens at the target lift with 160 panels. The reference and finalists ar
 
 ```bash
 python optimize_airfoil.py --mode cst --baseline DE216 --de-maxiter 25 --output-dir cst_results
+```
+
+### Phase 4. Compare multipoint CST designs with CST 638
+
+In Airfoil Optimization, select `multipoint` and enter `CST638` for `baseline`. The optimizer starts from the [saved CST 638 coefficients](https://github.com/Sanjanakamboj/Aerodynamics/actions/runs/52543704255). Set `target_cl` from 0.15 to 1.40 for the center and use `de_maxiter` up to 60. With `target_cl` set to 0.49, the five lift coefficients are 0.39, 0.44, 0.49, 0.54 and 0.59.
+
+XFOIL screens each shape at all five lift coefficients using 160 panels. Finalists must meet the pitching moment limit at each lift on both the 200-panel and 240-panel sweeps. At each lift, the candidate drag coefficient is divided by the CST 638 drag coefficient on the same sweep and the larger ratio is kept. The score is the average of the mean and the maximum of those five ratios. A score below 1 improves the combined result. Check both sweeps in `points.csv` for any increase at individual lifts and find the selected coordinates in `best.dat`.
+
+To compare seeds, repeat the command with `--seed 137` and a new output directory.
+
+```bash
+python optimize_airfoil.py --mode multipoint --baseline CST638 --de-maxiter 40 --seed 42 --output-dir multipoint_results
 ```
 
 ## Structure
