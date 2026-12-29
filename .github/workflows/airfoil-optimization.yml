@@ -9,12 +9,12 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Search method (NACA grid, DE, both or CST refinement)
+        description: Search method (NACA grid, DE, both, CST or five-point CST)
         type: choice
-        options: [both, grid, de, cst]
+        options: [both, grid, de, cst, multipoint]
         default: both
       baseline:
-        description: Four-digit NACA baseline (CST automatically compares with DE 216 when left at 2412)
+        description: Four-digit NACA baseline (leave at 2412 for automatic DE216 in cst or CST638 in multipoint)
         type: string
         default: '2412'
       reynolds:
@@ -26,7 +26,7 @@ on:
         type: number
         default: 0.044
       target_cl:
-        description: Target section lift coefficient (0.05 to 1.5)
+        description: Target Cl (0.05 to 1.5, multipoint center 0.15 to 1.40 with ±0.05 and ±0.10)
         type: number
         default: 0.49
       max_abs_cm:
@@ -42,7 +42,7 @@ on:
         type: number
         default: 0.14
       de_maxiter:
-        description: Maximum differential evolution generations (1 to 25)
+        description: Maximum DE generations (1 to 25, or 1 to 60 for multipoint)
         type: number
         default: 6
       seed:
@@ -104,6 +104,9 @@ jobs:
       - name: Test one generation of CST refinement
         if: github.event_name == 'pull_request'
         run: python optimize_airfoil.py --mode cst --de-maxiter 1 --output-dir cst_smoke
+      - name: Test one generation of multipoint CST refinement
+        if: github.event_name == 'pull_request'
+        run: python optimize_airfoil.py --mode multipoint --de-maxiter 1 --output-dir multipoint_smoke
       - name: Display optimization summary
         if: always()
         run: |

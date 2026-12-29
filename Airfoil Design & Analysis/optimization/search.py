@@ -1,4 +1,4 @@
-"""Screen NACA sections and refine continuous camber, location and thickness."""
+"""Validate search settings and dispatch NACA and CST optimizations."""
 
 from dataclasses import asdict, dataclass
 from itertools import pairwise, product
@@ -16,6 +16,9 @@ from geometry_generator import generate_naca4, generate_parametric
 
 from .reporting import write_results
 
+FIXED_BASELINES = {"cst": "DE216", "multipoint": "CST638"}
+SEARCH_MODES = ("grid", "de", "both", *FIXED_BASELINES)
+
 
 @dataclass(frozen=True)
 class OptimizationConfig:
@@ -31,12 +34,13 @@ class OptimizationConfig:
     seed: int = 42
 
     def validate(self):
-        if self.mode not in {"grid", "de", "both", "cst"}:
-            raise ValueError("Choose grid, de, both or cst")
+        if self.mode not in SEARCH_MODES:
+            raise ValueError(f"Choose one of {', '.join(SEARCH_MODES)}")
         code = self.baseline
-        if self.mode == "cst":
-            if code != "DE216":
-                raise ValueError("CST compares against DE216")
+        reference = FIXED_BASELINES.get(self.mode)
+        if reference is not None:
+            if code != reference:
+                raise ValueError(f"{self.mode} compares against {reference}")
         elif not (
             len(code) == 4
             and code.isascii()
@@ -45,12 +49,15 @@ class OptimizationConfig:
             and 6 <= int(code[2:]) <= 24
         ):
             raise ValueError("Use a four-digit NACA baseline with 6–24% thickness, e.g. 2412 or 0012")
+        # Keep all five multipoint targets within the single-point lift range.
+        multipoint = self.mode == "multipoint"
+        cl_min, cl_max = (0.15, 1.40) if multipoint else (0.05, 1.5)
         for key, lo, hi in [
             ("reynolds", 10_000, 10_000_000),
             ("mach", 0, 0.3),
-            ("target_cl", 0.05, 1.5),
+            ("target_cl", cl_min, cl_max),
             ("max_abs_cm", 0.01, 0.5),
-            ("de_maxiter", 1, 25),
+            ("de_maxiter", 1, 60 if multipoint else 25),
             ("seed", 0, 1_000_000),
         ]:
             if not lo <= getattr(self, key) <= hi:
@@ -159,6 +166,11 @@ def run_optimization(cfg, output_dir, polar_runner=None):
         raise ValueError(f"Choose an empty --output-dir to avoid mixing runs in {out}")
     out.mkdir(parents=True, exist_ok=True)
     runner = polar_runner or run_polar
+    if cfg.mode == "multipoint":
+        from .multipoint import run_multipoint_optimization
+
+        return run_multipoint_optimization(cfg, out, runner)
+
     if cfg.mode == "cst":
         from .cst import run_cst_optimization
 

@@ -61,12 +61,12 @@ def _initial_population(seed, bounds, rng):
     return pop
 
 
-def _shortlist(rows):
+def _shortlist(rows, score="cd", separation=0.01):
     """Keep the leading shape from each distinct region of coefficient space."""
     selected = []
-    for row in sorted((r for r in rows if r["feasible"]), key=lambda r: r["cd"]):
+    for row in sorted((r for r in rows if r["feasible"]), key=lambda r: r[score]):
         params = np.array(row["params"])
-        if all(np.linalg.norm(params - prior) >= 0.01 for prior in selected):
+        if all(np.linalg.norm(params - prior) >= separation for prior in selected):
             selected.append(params)
             yield row
             if len(selected) == 8:
