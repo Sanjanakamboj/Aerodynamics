@@ -34,7 +34,7 @@ saving everything into `Airfoils/NACA 2412/`.
 
 Find the lowest-drag section at fixed lift. Default runs compare against NACA 2412 at Re = 200,000, Mach 0.044 and Cl = 0.49, requiring |Cm| ≤ 0.10 and nominal thickness between 12% and 14% of chord.
 
-Open [Actions → Airfoil Optimization](https://github.com/Sanjanakamboj/Aerodynamics/actions/workflows/airfoil-optimization.yml) → **Run workflow** on `main`. Enter thickness inputs as chord fractions, select a search mode and download `airfoil-optimization-results`. See [Phase 3](#phase-3-refine-de-216-with-cst) for `cst` and [Phase 4](#phase-4-compare-multipoint-cst-designs-with-cst-638) for `multipoint`.
+Open [Actions → Airfoil Optimization](https://github.com/Sanjanakamboj/Aerodynamics/actions/workflows/airfoil-optimization.yml) → **Run workflow** on `main`. Enter thickness inputs as chord fractions, select a search mode and download `airfoil-optimization-results`. See [Phase 3](#phase-3-refine-de-216-with-cst) for `cst`, [Phase 4](#phase-4-compare-multipoint-cst-designs-with-cst-638) for `multipoint` and [Phase 5](#phase-5-optimize-across-reynolds-numbers-and-lift-coefficients) for `robust`.
 
 ### NACA search modes
 
@@ -72,6 +72,16 @@ To compare seeds, repeat the command with `--seed 137` and a new output director
 
 ```bash
 python optimize_airfoil.py --mode multipoint --baseline CST638 --de-maxiter 40 --seed 42 --output-dir multipoint_results
+```
+
+### Phase 5. Optimize across Reynolds numbers and lift coefficients
+
+Select `robust` in Airfoil Optimization with `baseline` set to `MP1227` to start from the [original MP 1227 coefficients](https://github.com/Sanjanakamboj/Aerodynamics/actions/runs/52547478813). The default Reynolds number of 200,000 gives 150,000, 200,000 and 250,000 (75%, 100% and 125% of the input, rounded to integers). The optimizer keeps Mach fixed and uses the same five lift targets as Phase 4 at each Reynolds number.
+
+The 200-panel and 240-panel verification sweeps must each return all 15 results within the pitching moment limit. As in Phase 4, take the larger drag ratio between the two sweeps at each condition, then average the mean and the maximum of these 15 ratios. Check `points.csv` for individual losses even when the score improves. If MP 1227 is retained, compare it with the best verified challenger in `challenger_points.csv`. Find the selected coordinates in `best.dat`.
+
+```bash
+python optimize_airfoil.py --mode robust --baseline MP1227 --de-maxiter 40 --seed 137 --output-dir robust_results
 ```
 
 ## Structure
