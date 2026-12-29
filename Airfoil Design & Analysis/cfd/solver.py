@@ -145,7 +145,7 @@ def assess(directory, reynolds):
     }
 
 
-def _attempt(directory, mesh, reynolds, alpha, model, retry):
+def _attempt(directory, mesh, reynolds, alpha, model, retry, timeout):
     settings = configuration(
         reynolds,
         alpha,
@@ -164,21 +164,25 @@ def _attempt(directory, mesh, reynolds, alpha, model, retry):
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 check=True,
-                timeout=2400,
+                timeout=timeout,
             )
         return assess(directory, reynolds)
     finally:
         local_mesh.unlink()
 
 
-def solve(directory, mesh, reynolds, alpha, model):
+def solve(directory, mesh, reynolds, alpha, model, *, timeout=2400):
     """Retry unsettled cases once from freestream and preserve both histories."""
-    first = _attempt(directory, mesh, reynolds, alpha, model, retry=False)
+    first = _attempt(
+        directory, mesh, reynolds, alpha, model, retry=False, timeout=timeout
+    )
     if first["converged"]:
         return {**first, "attempts": 1}
     rejected = directory / "first_attempt"
     rejected.mkdir()
     for name in ("case.cfg", "history.csv", "run.log", "surface.csv", "surface.vtk"):
         (directory / name).rename(rejected / name)
-    second = _attempt(directory, mesh, reynolds, alpha, model, retry=True)
+    second = _attempt(
+        directory, mesh, reynolds, alpha, model, retry=True, timeout=timeout
+    )
     return {**second, "attempts": 2, "first_reason": first["reason"]}

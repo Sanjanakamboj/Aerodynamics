@@ -104,6 +104,20 @@ The transition assumptions differ between solvers. The workflow compares predict
 
 Download `rc596-cfd-results` and open `comparison.png` or `summary.md`. In `matched.csv`, differences in drag, angle of attack and quarter-chord pitching moment are SU2 minus XFOIL, and drag percentages are relative to XFOIL. We use exact hits or interpolate on a single rising segment between adjacent converged angles. We never extrapolate or interpolate across a failed case. Check `polars.csv` for convergence, wall y+ and missing points. The archive also includes the meshes, solver settings, histories and surface data.
 
+## Phase 8. Rank CST designs with XFOIL and CFD
+
+Open `Multi-fidelity airfoil optimization` in Actions and click `Run workflow`. By default, the workflow runs seven generations for each of four differential evolution searches (seeds 42, 137, 271 and 811).
+
+- Each search starts with 32 shapes, varies the same 12 CST parameters as Phase 6 and uses the same 15 combinations of Reynolds number and Cl as Phase 7. The search checks 12–14% thickness and `|Cm| ≤ 0.1`.
+- Screening uses 160-panel XFOIL at Mach 0.044, followed by independent 240-panel solves on up to 12 distinct shapes.
+- The workflow keeps the two lowest-scoring shapes that meet the separation limits. The RMS difference in surface ordinates must be at least 0.00050 chord from RC 596 and 0.00075 chord between finalists. MF1 and MF2 identify the finalists within a run. Check `shortlist.csv` for their seeds and parameters.
+- SU2 evaluates RC 596, MF1 and MF2 using SST with Langtry–Menter transition from 0.5° to 4° in steps of 0.5° and compares Cd at matched Cl using adjacent converged angles.
+- Each score averages the mean and the worst ratio of candidate Cd to RC 596 Cd across the 15 conditions. Scoring is repeated with a finer mesh at Re 200,000 and separately with fewer angles.
+
+The lowest-scoring eligible design on the standard mesh wins only if all three CFD scores are below 1. Otherwise, RC 596 is kept. A better score can include higher drag at individual conditions. These numerical checks cannot establish experimental accuracy.
+
+Download `multifidelity-results` and open `comparison.png`, `ranking.csv` and `matched.csv` to compare where each design gained or lost drag. The selected section is saved in `best.dat` and `best_cst.json`.
+
 ## Structure
 
 - **`get_airfoil.py`** -- main entry point (see above)

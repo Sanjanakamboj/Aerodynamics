@@ -1,4 +1,4 @@
-"""Generate a mixed-element SU2 mesh around the original RC 596 section."""
+"""Generate a mixed-element SU2 mesh around a supplied section, defaulting to RC 596."""
 
 from pathlib import Path
 
@@ -7,9 +7,9 @@ import numpy as np
 from optimization.refine import RC596
 
 
-def _domain(model, scale):
+def _domain(model, scale, design):
     geo, mesh = model.geo, model.mesh
-    foil = RC596.geometry()
+    foil = design.geometry()
     x = np.r_[foil.xu[::-1], foil.xl[1:]]
     y = np.r_[foil.yu[::-1], foil.yl[1:]]
     pts = [geo.addPoint(a, b, 0, 0.0035 / scale) for a, b in zip(x, y, strict=True)]
@@ -90,7 +90,7 @@ def _quality(mesh):
     }
 
 
-def build_mesh(path, scale=1.0):
+def build_mesh(path, scale=1.0, design=RC596):
     """Write a unit-chord mesh. Increasing scale refines the surface, layers and wake."""
     path = Path(path)
     if path.suffix != ".su2" or not np.isfinite(scale) or scale < 0.5:
@@ -107,8 +107,8 @@ def build_mesh(path, scale=1.0):
         gmsh.option.setNumber("Mesh.Reproducible", 1)
         gmsh.option.setNumber("Mesh.RandomSeed", 1)
         gmsh.option.setNumber("Mesh.Algorithm", 5)
-        gmsh.model.add("RC596")
-        wall, corners = _domain(gmsh.model, scale)
+        gmsh.model.add(design.name)
+        wall, corners = _domain(gmsh.model, scale, design)
         mesh = gmsh.model.mesh
         _fields(mesh.field, wall, corners, scale, spacing)
         mesh.generate(2)
