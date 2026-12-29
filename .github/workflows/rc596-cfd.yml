@@ -1,0 +1,133 @@
+name: RC 596 CFD validation
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/rc596-cfd.yml'
+      - 'Airfoil Design & Analysis/cfd/**'
+      - 'Airfoil Design & Analysis/tests/test_cfd*.py'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: 'Airfoil Design & Analysis'
+
+env:
+  MPLBACKEND: Agg
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '1'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      cases: ${{ steps.plan.outputs.cases }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - name: Install Gmsh and build XFOIL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gfortran libx11-dev patch xz-utils libglu1-mesa libxrender1 libxcursor1 libxft2 libxinerama1
+          python -m pip install -r requirements-optimization.txt gmsh==4.15.2
+          bash ci/build-xfoil.sh
+      - name: Check mesh quality, convergence checks and comparisons
+        run: python -m pytest -q tests/test_cfd*.py
+      - name: Generate the RC 596 grids and solve XFOIL at prescribed lift
+        id: plan
+        run: |
+          python -m cfd prepare
+          echo "cases=$(python -m cfd matrix)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cfd-inputs
+          path: 'Airfoil Design & Analysis/cfd_results/'
+          if-no-files-found: error
+          retention-days: 7
+
+  solve:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        case: ${{ fromJSON(needs.prepare.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cfd-inputs
+          path: 'Airfoil Design & Analysis/cfd_results'
+      - name: Verify SU2 and solve one angle
+        env:
+          CASE: ${{ matrix.case }}
+        run: |
+          url=https://github.com/su2code/SU2/releases/download/v8.6.0/SU2_v8.6.0_linux64-omp.zip
+          curl -fsSL --retry 3 "$url" -o su2.zip
+          echo 'b306dcb7e76caec54e376542916aae14a32abd6c2f6fa8b871ec10ffe80b41ac  su2.zip' | sha256sum -c -
+          unzip -q su2.zip bin/SU2_CFD
+          chmod +x bin/SU2_CFD
+          SU2_CFD="$PWD/bin/SU2_CFD" python3 -m cfd solve "$CASE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: polar-${{ matrix.case }}
+          path: 'Airfoil Design & Analysis/cfd_results/cases/'
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    needs: [prepare, solve]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cfd-inputs
+          path: 'Airfoil Design & Analysis/cfd_results'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: polar-*
+          merge-multiple: true
+          path: 'Airfoil Design & Analysis/cfd_results/cases'
+      - name: Compare CD, angle and quarter-chord moment at matched CL
+        run: |
+          python -m pip install -r requirements-optimization.txt
+          python -m cfd summarize
+      - name: Show the comparison and coverage
+        if: always()
+        run: |
+          if [[ -f cfd_results/summary.md ]]; then
+            cat cfd_results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: rc596-cfd-results
+          path: 'Airfoil Design & Analysis/cfd_results/'
+          if-no-files-found: error
+          retention-days: 30
