@@ -34,7 +34,7 @@ saving everything into `Airfoils/NACA 2412/`.
 
 Find the lowest-drag section at fixed lift. Default runs compare against NACA 2412 at Re = 200,000, Mach 0.044 and Cl = 0.49, requiring |Cm| ≤ 0.10 and nominal thickness between 12% and 14% of chord.
 
-Open [Actions → Airfoil Optimization](https://github.com/Sanjanakamboj/Aerodynamics/actions/workflows/airfoil-optimization.yml) → **Run workflow** on `main`. Enter thickness inputs as chord fractions, select a search mode and download `airfoil-optimization-results`. See [Phase 3](#phase-3-refine-de-216-with-cst) for `cst`, [Phase 4](#phase-4-compare-multipoint-cst-designs-with-cst-638) for `multipoint` and [Phase 5](#phase-5-optimize-across-reynolds-numbers-and-lift-coefficients) for `robust`.
+Open [Actions → Airfoil Optimization](https://github.com/Sanjanakamboj/Aerodynamics/actions/workflows/airfoil-optimization.yml) → **Run workflow** on `main`. Enter thickness inputs as chord fractions, select a search mode and download `airfoil-optimization-results`. See [Phase 3](#phase-3-refine-de-216-with-cst) for `cst`, [Phase 4](#phase-4-compare-multipoint-cst-designs-with-cst-638) for `multipoint`, [Phase 5](#phase-5-optimize-across-reynolds-numbers-and-lift-coefficients) for `robust` and [Phase 6](#phase-6-refine-rc-596-and-check-intermediate-conditions) for `refine`.
 
 ### NACA search modes
 
@@ -82,6 +82,16 @@ The 200-panel and 240-panel verification sweeps must each return all 15 results 
 
 ```bash
 python optimize_airfoil.py --mode robust --baseline MP1227 --de-maxiter 40 --seed 137 --output-dir robust_results
+```
+
+### Phase 6. Refine RC 596 and check intermediate conditions
+
+Select `refine` in Airfoil Optimization and set `baseline` to `RC596`. The optimizer starts with the [saved coefficients](optimization/refine.py) from the local Phase 5 run with seed 137. It varies the nose camber coefficient by ±0.04 alongside the eleven existing CST variables, keeps the 15 conditions and scoring method from Phase 5, and verifies up to 12 finalists using the 200-panel and 240-panel sweeps.
+
+After selection, the workflow compares RC 596 with the best verified challenger using direct lift solves at 240 panels. It adds the midpoints between Reynolds numbers and between lift targets, then checks the 30 new combinations. These checks do not affect the ranking. Find wins, ties, losses and missing pairs in `holdout.csv`. Check `best.dat` for the selected coordinates. Even if RC 596 is retained, check `best_cst.dat` for the challenger.
+
+```bash
+python optimize_airfoil.py --mode refine --baseline RC596 --de-maxiter 40 --seed 137 --output-dir refine_results
 ```
 
 ## Structure
