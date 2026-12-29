@@ -4,8 +4,6 @@ import json
 
 import matplotlib.pyplot as plt
 
-from geometry_generator import generate_parametric
-
 
 def _summary(result):
     cfg = result["config"]
@@ -20,32 +18,51 @@ def _summary(result):
         "| Section | Camber | Location | Thickness | α (deg) | Coarse Cd | Verified Cd | Cm | Result |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
+    cst = cfg["mode"] == "cst"
+    if cst:
+        lines[-2] = (
+            "| Section | Camber | Location | Thickness | α (deg) | Cd 160 | Cd 200 | Cd 240 | Cm 200 | Cm 240 |"
+        )
+        lines[-1] = "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"
 
     def number(x, digits):
         return "—" if x is None else f"{x:.{digits}f}"
 
     for i, row in enumerate([result["baseline"], *result["verified_finalists"]]):
         label = "Reference" if i == 0 else f"#{i}"
-        lines.append(
+        prefix = (
             f"| {label} · {row['name']} | {row['m']:.3%} | {row['p']:.2%} | {row['t']:.3%} | "
             f"{number(row['alpha'], 3)} | {number(row.get('screening_cd'), 6)} | "
-            f"{number(row['cd'], 6)} | {number(row['cm'], 5)} | "
-            f"{row['reason'] or 'Feasible'} |"
+            f"{number(row['cd'], 6)} | "
         )
+        if cst:
+            lines.append(
+                prefix + f"{number(row['refined_cd'], 6)} | {number(row['cm'], 5)} | "
+                f"{number(row['refined_cm'], 5)} |"
+            )
+        else:
+            lines.append(prefix + f"{number(row['cm'], 5)} | {row['reason'] or 'Feasible'} |")
     lines.append("")
     if not result["winner"]:
         lines.append("**No candidate passed verification.** See history.csv for rejection reasons.")
     elif result["winner"]["origin"] == "baseline":
-        lines.append("**Retain the reference.** No verified candidate reduced its drag.")
+        lines.append("**Retain the reference.** No verified candidate improved the ranking score.")
     elif result["drag_reduction_pct"] is None:
         lines.append("No drag comparison is available at the requested lift for the reference.")
+    elif cst:
+        changes = [-result[k] for k in ("drag_reduction_pct", "refined_drag_reduction_pct")]
+        lines.append(
+            f"**{result['winner']['name']} vs DE 216** at equal lift. "
+            f"Drag changed by {changes[0]:+.2f}% at 200 panels and {changes[1]:+.2f}% at 240 panels."
+        )
     else:
         change = -result["drag_reduction_pct"]
         lines.append(
             f"**Section drag changed by {change:+.2f}% relative to the reference at equal lift.**"
         )
     top = result["verified_finalists"][:2]
-    if len(top) == 2 and top[1]["cd"] - top[0]["cd"] < 1e-5:
+    scores = [max(r["cd"], r["refined_cd"]) if cst else r["cd"] for r in top]
+    if len(scores) == 2 and abs(scores[1] - scores[0]) < 1e-5:
         lines += [
             "",
             (
@@ -54,13 +71,17 @@ def _summary(result):
             ),
         ]
     counts = result["counts"]
-    lines += [
-        "",
-        (
+    lines.append("")
+    if cst:
+        lines.append(
+            f"The CST search had {counts['feasible_cst']} feasible evaluations and "
+            f"{counts['errors']} solver errors."
+        )
+    else:
+        lines.append(
             f"Feasible grid evaluations: {counts['feasible_grid']}. "
             f"Feasible DE evaluations: {counts['feasible_de']}. Solver errors: {counts['errors']}."
-        ),
-    ]
+        )
     if result["evolution"]:
         de = result["evolution"]
         unit = "generation" if de["generations"] == 1 else "generations"
@@ -72,6 +93,17 @@ def _summary(result):
                 else "It reached the generation limit before convergence."
             )
         )
+    if cst:
+        lines += [
+            "",
+            (
+                "Ranking uses the higher drag from two XFOIL sweeps, "
+                "200 panels at 0.25° and 240 panels at 0.1°. The 160-panel column uses a direct lift solve. "
+                "The reference uses the original NACA parameters. CST values use the vertical gap and mean line. "
+                "These estimates apply to one 2D operating point."
+            ),
+        ]
+        return "\n".join(lines) + "\n"
     lines += [
         "",
         (
@@ -82,22 +114,18 @@ def _summary(result):
     return "\n".join(lines) + "\n"
 
 
-def write_results(out, summary, history, polars, baseline):
+def write_results(out, summary, history, baseline, reference, best, polar):
     history.to_csv(out / "history.csv", index=False)
     (out / "summary.json").write_text(json.dumps(summary, indent=2, allow_nan=False) + "\n")
     (out / "summary.md").write_text(_summary(summary), encoding="utf-8")
-    baseline.geometry().export_dat(out / "baseline.dat")
-    reference = polars.get(baseline[:3])
+    baseline.export_dat(out / "baseline.dat")
     if reference is not None:
         reference.to_csv(out / "baseline_polar.csv", index=False)
-    winner = summary["winner"]
-    if winner is None:
+    if best is None:
         return
-    best = generate_parametric(winner["m"], winner["p"], winner["t"], name=winner["name"])
     best.export_dat(out / "best.dat")
-    polar = polars[(winner["m"], winner["p"], winner["t"])]
     polar.to_csv(out / "best_polar.csv", index=False)
-    _plot(out, summary, history, baseline.geometry(), best, reference, polar)
+    _plot(out, summary, history, baseline, best, reference, polar)
 
 
 def _plot(out, result, history, baseline, best, ref_df, best_df):
@@ -128,10 +156,12 @@ def _plot(out, result, history, baseline, best, ref_df, best_df):
     shape.legend(loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.24), frameon=False)
     polar.axhline(cfg["target_cl"], color="#64748B", linestyle=":", linewidth=1)
     polar.set(xlabel="Drag coefficient", ylabel="Lift coefficient", title="Verification polars")
-    search = history[history.stage.isin(["grid", "de"])].reset_index(drop=True)
+    search = history[history.stage.isin(["grid", "de", "cst"])].reset_index(drop=True)
     for color, (stage, group) in zip(colors, search.groupby("stage", sort=False)):
         valid = group[group.feasible]
-        progress.scatter(valid.index + 1, valid.cd, s=12, alpha=0.65, color=color, label=stage.upper())
+        progress.scatter(
+            valid.index + 1, valid.cd, s=12, alpha=0.65, color=color, label=stage.upper()
+        )
     progress.step(
         search.index + 1,
         search.cd.where(search.feasible).cummin().ffill(),

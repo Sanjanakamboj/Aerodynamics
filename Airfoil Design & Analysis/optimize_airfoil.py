@@ -16,19 +16,23 @@ def main(argv=None):
     )
     parser.add_argument(
         "--mode",
-        choices=("grid", "de", "both"),
+        choices=("grid", "de", "both", "cst"),
         default=cfg.mode,
-        help="NACA grid, differential evolution or grid-seeded evolution",
+        help="NACA grid, continuous DE, grid-seeded DE (both) or CST refinement of DE 216",
     )
-    parser.add_argument("--baseline", default=cfg.baseline, help="Four-digit NACA reference")
+    parser.add_argument(
+        "--baseline",
+        default=cfg.baseline,
+        help="Four-digit NACA reference. CST automatically uses DE216 with the default setting.",
+    )
     parser.add_argument("--reynolds", type=int, default=cfg.reynolds, help="Chord Reynolds number")
     parser.add_argument("--mach", type=float, default=cfg.mach, help="Freestream Mach number")
     parser.add_argument(
         "--target-cl", type=float, default=cfg.target_cl, help="Section lift coefficient"
     )
     parser.add_argument("--max-abs-cm", type=float, default=cfg.max_abs_cm, help="Absolute moment limit")
-    parser.add_argument("--t-min", type=float, default=cfg.t_min, help="Minimum nominal thickness/chord")
-    parser.add_argument("--t-max", type=float, default=cfg.t_max, help="Maximum nominal thickness/chord")
+    parser.add_argument("--t-min", type=float, default=cfg.t_min, help="Minimum thickness/chord")
+    parser.add_argument("--t-max", type=float, default=cfg.t_max, help="Maximum thickness/chord")
     parser.add_argument("--de-maxiter", type=int, default=cfg.de_maxiter, help="DE generation limit")
     parser.add_argument("--seed", type=int, default=cfg.seed, help="DE random seed")
     parser.add_argument(
@@ -39,6 +43,10 @@ def main(argv=None):
     )
     args = vars(parser.parse_args(argv))
     out = args.pop("output_dir")
+    if args["mode"] == "cst":
+        if args["baseline"] not in (cfg.baseline, "DE216"):
+            parser.error("CST requires --baseline DE216 or the default baseline setting")
+        args["baseline"] = "DE216"
     if not shutil.which(XFOIL_BIN):
         parser.error("Install xfoil on PATH or set XFOIL_BIN to the executable's absolute path")
     try:
