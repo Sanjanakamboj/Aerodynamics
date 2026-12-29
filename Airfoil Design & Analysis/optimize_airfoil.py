@@ -23,25 +23,25 @@ def main(argv=None):
         "--mode",
         choices=SEARCH_MODES,
         default=cfg.mode,
-        help="NACA grid, DE, both, CST, multipoint CST or robust CST across three Reynolds numbers",
+        help="NACA grid, DE, both, CST, multipoint, robust or RC 596 refinement with nose camber",
     )
     parser.add_argument(
         "--baseline",
         default=cfg.baseline,
-        help="Leave at 2412 for automatic DE216 (cst), CST638 (multipoint) or MP1227 (robust).",
+        help="Leave at 2412 for automatic DE216 (cst), CST638 (multipoint), MP1227 (robust) or RC596 (refine).",
     )
     parser.add_argument(
         "--reynolds",
         type=int,
         default=cfg.reynolds,
-        help="Chord Reynolds number. Robust mode uses 0.75, 1 and 1.25 times this value.",
+        help="Chord Reynolds number. Robust and refine use 0.75, 1 and 1.25 times this value.",
     )
     parser.add_argument("--mach", type=float, default=cfg.mach, help="Freestream Mach number")
     parser.add_argument(
         "--target-cl",
         type=float,
         default=cfg.target_cl,
-        help="Multipoint and robust modes test the center (0.15–1.40) and ±0.05, ±0.10.",
+        help="Multipoint, robust and refine test the center (0.15–1.40) and ±0.05, ±0.10.",
     )
     parser.add_argument(
         "--max-abs-cm", type=float, default=cfg.max_abs_cm, help="Absolute moment limit"
@@ -52,7 +52,7 @@ def main(argv=None):
         "--de-maxiter",
         type=int,
         default=cfg.de_maxiter,
-        help="DE generation limit (1–25, or 1–60 for multipoint and robust)",
+        help="DE generation limit (1–25, or 1–60 for multipoint, robust and refine)",
     )
     parser.add_argument("--seed", type=int, default=cfg.seed, help="DE random seed")
     parser.add_argument(
