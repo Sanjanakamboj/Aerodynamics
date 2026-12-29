@@ -1,0 +1,116 @@
+name: Airfoil Optimization
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Airfoil Design & Analysis/**'
+      - '.github/workflows/airfoil-optimization.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Search method (grid, differential evolution or both)
+        type: choice
+        options: [both, grid, de]
+        default: both
+      baseline:
+        description: Four-digit NACA baseline (keep leading zeros)
+        type: string
+        default: '2412'
+      reynolds:
+        description: Reynolds number (integer from 10000 to 10000000)
+        type: number
+        default: 200000
+      mach:
+        description: Mach number (0 to 0.3)
+        type: number
+        default: 0.044
+      target_cl:
+        description: Target section lift coefficient (0.05 to 1.5)
+        type: number
+        default: 0.49
+      max_abs_cm:
+        description: Maximum absolute pitching moment coefficient (0.01 to 0.5)
+        type: number
+        default: 0.1
+      t_min:
+        description: Minimum thickness ratio (0.06 to 0.24)
+        type: number
+        default: 0.12
+      t_max:
+        description: Maximum thickness ratio (0.06 to 0.24, grid uses whole percentages)
+        type: number
+        default: 0.14
+      de_maxiter:
+        description: Maximum differential evolution generations (1 to 25)
+        type: number
+        default: 6
+      seed:
+        description: Random seed (integer from 0 to 1000000)
+        type: number
+        default: 42
+
+permissions:
+  contents: read
+
+jobs:
+  optimize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: 'Airfoil Design & Analysis'
+        shell: bash
+    env:
+      MPLBACKEND: Agg
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential gfortran libx11-dev patch xz-utils
+          python -m pip install -r requirements-optimization.txt
+      - name: Build double-precision XFOIL
+        run: bash ci/build-xfoil.sh
+      - name: Test the optimizer and XFOIL
+        run: python -m pytest -q tests
+      - name: Optimize airfoil
+        # Event inputs are strings, so a Mach number or seed of zero survives.
+        # Pull requests exercise the full default grid and one DE generation.
+        env:
+          OPT_MODE: ${{ github.event.inputs.mode || 'both' }}
+          OPT_BASELINE: ${{ github.event.inputs.baseline || '2412' }}
+          OPT_REYNOLDS: ${{ github.event.inputs.reynolds || '200000' }}
+          OPT_MACH: ${{ github.event.inputs.mach || '0.044' }}
+          OPT_TARGET_CL: ${{ github.event.inputs.target_cl || '0.49' }}
+          OPT_MAX_ABS_CM: ${{ github.event.inputs.max_abs_cm || '0.1' }}
+          OPT_T_MIN: ${{ github.event.inputs.t_min || '0.12' }}
+          OPT_T_MAX: ${{ github.event.inputs.t_max || '0.14' }}
+          OPT_DE_MAXITER: ${{ github.event.inputs.de_maxiter || '1' }}
+          OPT_SEED: ${{ github.event.inputs.seed || '42' }}
+        run: |
+          python optimize_airfoil.py --mode="$OPT_MODE" --baseline="$OPT_BASELINE" \
+            --reynolds="$OPT_REYNOLDS" --mach="$OPT_MACH" --target-cl="$OPT_TARGET_CL" \
+            --max-abs-cm="$OPT_MAX_ABS_CM" --t-min="$OPT_T_MIN" --t-max="$OPT_T_MAX" \
+            --de-maxiter="$OPT_DE_MAXITER" --seed="$OPT_SEED"
+      - name: Display optimization summary
+        if: always()
+        run: |
+          if [[ -f optimization_results/summary.md ]]; then
+            cat optimization_results/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload optimization results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: airfoil-optimization-results
+          path: 'Airfoil Design & Analysis/optimization_results/'
+          retention-days: 30
