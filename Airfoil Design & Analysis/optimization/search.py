@@ -16,7 +16,9 @@ from geometry_generator import generate_naca4, generate_parametric
 
 from .reporting import write_results
 
-FIXED_BASELINES = {"cst": "DE216", "multipoint": "CST638", "robust": "MP1227"}
+FIXED_BASELINES = {"cst": "DE216", "multipoint": "CST638", "robust": "MP1227", "refine": "RC596"}
+ROBUST_MODES = ("robust", "refine")
+MULTIPOINT_MODES = ("multipoint", *ROBUST_MODES)
 SEARCH_MODES = ("grid", "de", "both", *FIXED_BASELINES)
 RE_BOUNDS = (10_000, 10_000_000)
 
@@ -67,7 +69,7 @@ class OptimizationConfig:
                 "Use a four-digit NACA baseline with 6–24% thickness, e.g. 2412 or 0012"
             )
         # Keep all five multipoint targets within the single-point lift range.
-        multipoint = self.mode in ("multipoint", "robust")
+        multipoint = self.mode in MULTIPOINT_MODES
         cl_min, cl_max = (0.15, 1.40) if multipoint else (0.05, 1.5)
         for key, lo, hi in [
             ("reynolds", *RE_BOUNDS),
@@ -81,7 +83,7 @@ class OptimizationConfig:
                 raise ValueError(f"{key} must be between {lo} and {hi}")
         if not all(isinstance(x, int) for x in (self.reynolds, self.de_maxiter, self.seed)):
             raise ValueError("Reynolds number, generations and seed must be integers")
-        if self.mode == "robust":
+        if self.mode in ROBUST_MODES:
             reynolds_grid(self.reynolds)
         if not 0.06 <= self.t_min <= self.t_max <= 0.24:
             raise ValueError("Require 0.06 <= t_min <= t_max <= 0.24")
@@ -185,7 +187,7 @@ def run_optimization(cfg, output_dir, polar_runner=None):
         raise ValueError(f"Choose an empty --output-dir to avoid mixing runs in {out}")
     out.mkdir(parents=True, exist_ok=True)
     runner = polar_runner or run_polar
-    if cfg.mode in ("multipoint", "robust"):
+    if cfg.mode in MULTIPOINT_MODES:
         from .multipoint import run_multipoint_optimization
 
         return run_multipoint_optimization(cfg, out, runner)

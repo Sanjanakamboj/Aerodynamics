@@ -27,11 +27,11 @@ POPULATION = 32
 CL_TOL = 0.000051  # XFOIL records Cl to four decimal places.
 
 
-def _screen_polar(design, cfg, runner, **targets):
+def _screen_polar(design, cfg, runner, *, panels=160, **targets):
     with TemporaryDirectory(prefix="cst-") as tmp:
         path = Path(tmp) / "section.dat"
         design.geometry().export_dat(path)
-        req = PolarRequest(str(path), cfg.reynolds, cfg.mach, n_panels=160, max_iter=150)
+        req = PolarRequest(str(path), cfg.reynolds, cfg.mach, n_panels=panels, max_iter=150)
         return runner(req, timeout=20, **targets)
 
 
@@ -45,10 +45,10 @@ def _cl_metric(row, cfg):
     return PolarMetrics(reason, alpha, cd, cm, True)
 
 
-def _screen_cl(design, cfg, runner):
+def _screen_cl(design, cfg, runner, *, panels=160):
     """Use a fresh solver for an isolated lift target."""
     try:
-        df = _screen_polar(design, cfg, runner, target_cl=cfg.target_cl)
+        df = _screen_polar(design, cfg, runner, panels=panels, target_cl=cfg.target_cl)
         if df is None or len(df) != 1:
             return PolarMetrics("no_cl_solution")
         return _cl_metric(df.iloc[0][["alpha", "CL", "CD", "CM"]], cfg)
@@ -97,7 +97,7 @@ def _initial_population(seed, bounds, rng):
     return pop
 
 
-def _shortlist(rows, score="cd", separation=0.01):
+def _shortlist(rows, score="cd", separation=0.01, limit=8):
     """Keep the leading shape from each distinct region of coefficient space."""
     selected = []
     for row in sorted((r for r in rows if r["feasible"]), key=lambda r: r[score]):
@@ -105,7 +105,7 @@ def _shortlist(rows, score="cd", separation=0.01):
         if all(np.linalg.norm(params - prior) >= separation for prior in selected):
             selected.append(params)
             yield row
-            if len(selected) == 8:
+            if len(selected) == limit:
                 break
 
 

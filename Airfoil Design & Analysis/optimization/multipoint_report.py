@@ -117,16 +117,43 @@ def _robust_report(out, summary, history, conditions):
     return lines
 
 
+def _holdout_report(out, holdout):
+    ref, candidate = holdout["baseline"], holdout["candidate"]
+    if candidate == ref:
+        raise ValueError("Holdout checks require a distinct candidate")
+    pd.DataFrame(holdout["rows"]).to_csv(out / "holdout.csv", index=False)
+    counts = holdout["counts"]
+    return [
+        "",
+        f"### Holdout checks for {candidate} vs {ref}",
+        "",
+        (
+            f"Direct lift solves with {holdout['panels']} panels produced paired results at "
+            f"{counts['compared']} of {counts['total']} additional conditions. "
+            "These checks took place after selection and did not affect the ranking."
+        ),
+        "",
+        f"| Lower drag for {candidate} | Lower drag for {ref} | Ties | Missing pairs |",
+        "|---:|---:|---:|---:|",
+        f"| {counts['candidate_wins']} | {counts['baseline_wins']} | {counts['ties']} | {counts['missing']} |",
+        "",
+        "See `holdout.csv` for drag, pitching moment and reasons for missing pairs.",
+    ]
+
+
 def write_report(out, summary, history):
     cfg = summary["config"]
     baseline, winner = summary["baseline"], summary["winner"]
     conditions = f"Re = {cfg['reynolds']:,}  ·  Mach {cfg['mach']:g}  ·  |Cm| ≤ {cfg['max_abs_cm']:g}"
     lines = ["## Multipoint airfoil optimization", "", conditions, ""]
-    robust = cfg["mode"] == "robust"
+    robust = cfg["mode"] in {"robust", "refine"}
     if robust:
         grid = " / ".join(f"{re:,}" for re in summary["reynolds_grid"])
         conditions = f"Re = {grid}  ·  Mach {cfg['mach']:g}  ·  |Cm| ≤ {cfg['max_abs_cm']:g}"
-        lines = ["## Robust airfoil optimization", "", conditions, ""]
+        title = (
+            f"Refine {baseline['name']}" if cfg["mode"] == "refine" else "Robust airfoil optimization"
+        )
+        lines = [f"## {title}", "", conditions, ""]
     if winner is None:
         lines.append(f"**No section selected.** {summary['status']}")
     elif robust:
@@ -157,15 +184,18 @@ def write_report(out, summary, history):
         _plot(out, conditions, baseline, winner, points, history)
     if summary["evolution"]:
         de, counts = summary["evolution"], summary["counts"]
+        unit = "generation" if de["generations"] == 1 else "generations"
         lines += [
             "",
-            f"The 160-panel search ran for {de['generations']} generations. "
+            f"The 160-panel search ran for {de['generations']} {unit}. "
             f"Of {de['evaluations']} evaluations, {counts['feasible']} were feasible and "
             f"{counts['errors']} had solver errors. "
             + (
                 "The search converged." if de["converged"] else "The search stopped before convergence."
             ),
         ]
+    if winner and summary.get("holdout"):
+        lines += _holdout_report(out, summary["holdout"])
     lines += ["", "These XFOIL estimates apply to two-dimensional sections at the stated conditions."]
     (out / "summary.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -232,7 +262,7 @@ def _plot(out, conditions, baseline, winner, points, history, retained=False):
         drag.yaxis.set_major_formatter(PercentFormatter(100))
 
     progress.axhline(1, color="#64748B", linestyle=":", label="Reference")
-    search = history[history.stage.isin(["multipoint", "robust"]) & history.feasible]
+    search = history[history.stage.isin(["multipoint", "robust", "refine"]) & history.feasible]
     if not search.empty:
         minima = search.groupby("generation").score.min()
         progress.scatter(minima.index, minima, s=24, color="#29456B", label="Generation minimum")
