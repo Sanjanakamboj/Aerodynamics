@@ -1,0 +1,149 @@
+"""Run the RC 596 URANS sweep one angle per job, then combine its diagnostics."""
+
+import argparse
+import json
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from cfd import digest
+
+from . import ANGLES, DT, RE, START, STEPS, STRIDE
+from .analysis import analyze, parse_history
+from .fields import sample
+from .render import comparison_movie, render
+from .solver import prepare_mesh, section, solve
+
+
+def postprocess(
+    folder, out, angle, stats, steps=STEPS, start=START, dt=DT, stride=STRIDE
+):
+    out.mkdir(parents=True, exist_ok=False)
+    history = parse_history(folder / "history.csv", dt, steps)
+    late = history.iloc[start:]
+    indices = np.arange(start, steps, stride)
+    times = history.time.to_numpy()[indices]
+    x, y, omega, probes = sample(folder, indices, angle, out)
+    wake = pd.DataFrame({"time": times, "near": probes[:, 0], "far": probes[:, 1]})
+    metrics, spectrum = analyze(late, wake)
+    residuals = late.max_log_rms_flow
+    metrics.update(
+        angle=angle,
+        reynolds=RE,
+        dt=dt,
+        steps=steps,
+        discarded=start,
+        stride=stride,
+        frames=len(indices),
+        max_log_rms_flow=float(residuals.max()),
+        fraction_meeting_target=float((residuals <= -6.5).mean()),
+        mean_inner=float(late.Inner_Iter.mean() + 1),
+        geometry_sha256=digest(folder / "RC596.dat"),
+        **stats,
+    )
+    # Keep diagnostics even if numerical quality is poor. Never interpret an
+    # inner-iteration limit as an unsteady wake.
+    if metrics["max_log_rms_flow"] > -5 or metrics["fraction_meeting_target"] < 0.90:
+        metrics["dominant_st"] = None
+        metrics["diagnosis"] = "Inconclusive inner convergence"
+    if metrics["cd_mean"] <= 0:
+        raise ValueError("Nonpositive late mean drag")
+    for name in ("case.cfg", "RC596.dat", "run.log", "history.csv", "mesh.su2"):
+        shutil.copyfile(folder / name, out / name)
+    history.to_csv(out / "forces.csv", index=False)
+    wake.to_csv(out / "probes.csv", index=False)
+    spectrum.to_csv(out / "spectrum.csv", index=False)
+    print(json.dumps(metrics, allow_nan=False), flush=True)
+    (out / "metrics.json").write_text(
+        json.dumps(metrics, allow_nan=False, indent=2) + "\n"
+    )
+    render(out, angle, x, y, omega, times, section(angle), history)
+
+
+def summary(root):
+    records = []
+    for a in ANGLES:
+        folder = root / f"a{a}"
+        data = json.loads((folder / "metrics.json").read_text())
+        if (
+            data["angle"] != a
+            or data["reynolds"] != RE
+            or data["dt"] != DT
+            or data["steps"] != STEPS
+            or data["frames"] != len(range(START, STEPS, STRIDE))
+            or data["discarded"] != START
+            or data["stride"] != STRIDE
+            or data["geometry_sha256"] != digest(folder / "RC596.dat")
+            or data["mesh_sha256"] != digest(folder / "mesh.su2")
+            or not (folder / "wake.mp4").stat().st_size
+        ):
+            raise ValueError(f"Inconsistent output for angle {a}")
+        records.append(data)
+    if len({r["geometry_sha256"] for r in records}) != 1:
+        raise ValueError("Different sections across angles")
+    if len({r["mesh_sha256"] for r in records}) != 1:
+        raise ValueError("Different meshes across angles")
+    pd.DataFrame(records).to_csv(root / "comparison.csv", index=False)
+    lines = [
+        "# RC 596 at Re 200,000",
+        "",
+        (
+            f"Each video shows 2D SST URANS after the first {START * DT:g} chord travel times. "
+            "The freestream points right. Warm colors indicate positive spanwise vorticity. "
+            "Forces are synchronized with the velocity snapshots."
+        ),
+        "",
+        "| Angle | Mean CL | Mean CD | CL std. dev. | Steps at target | St | Evidence |",
+        "|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for r in records:
+        st = r["dominant_st"]
+        label = "—" if st is None else f"{st:.4f}"
+        lines.append(
+            f"| {r['angle']}° | {r['cl_mean']:.5f} | {r['cd_mean']:.5f} | {r['cl_std']:.5f} | {r['fraction_meeting_target']:.1%} | {label} | {r['diagnosis']} |"
+        )
+    lines.extend(
+        [
+            "",
+            (
+                "St = fc/U∞ requires a persistent peak shared by lift and both transverse velocity probes, "
+                "0.25 and 0.60 chords aft of the trailing edge. A blank value leaves weak, irregular or unresolved motion open. "
+                f"The frequency bin width is {1 / ((STEPS - START) * DT):.5f}. The residual target is −6.5 in log10 RMS pressure and velocity."
+            ),
+            "",
+            (
+                "These exploratory simulations use fully turbulent SST. They cannot establish transition, grid or time-step independence, "
+                "three-dimensional stall behavior or experimental accuracy. Each folder includes the mesh, settings, full solver history, "
+                "probes, spectra, three velocity snapshots and the movie."
+            ),
+        ]
+    )
+    report = "\n".join(lines) + "\n"
+    (root / "summary.md").write_text(report)
+    print(report)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=Path("unsteady_results"))
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--angle", type=int, choices=ANGLES)
+    group.add_argument("--summary", action="store_true")
+    group.add_argument("--prepare", action="store_true")
+    args = parser.parse_args()
+    if args.prepare:
+        prepare_mesh(args.out / "grid")
+        return
+    if args.summary:
+        summary(args.out)
+        comparison_movie(args.out)
+        return
+    raw = args.out / "raw" / f"a{args.angle}"
+    stats = solve(raw, args.angle, grid=args.out / "grid")
+    postprocess(raw, args.out / f"a{args.angle}", args.angle, stats)
+
+
+if __name__ == "__main__":
+    main()

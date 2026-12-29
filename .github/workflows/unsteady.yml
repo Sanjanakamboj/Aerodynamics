@@ -1,0 +1,136 @@
+name: RC 596 unsteady wake
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/unsteady.yml'
+      - 'Airfoil Design & Analysis/unsteady/**'
+      - 'Airfoil Design & Analysis/tests/test_unsteady*.py'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: 'Airfoil Design & Analysis'
+
+env:
+  MPLBACKEND: Agg
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '2'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - name: Build one RC 596 grid for all angles
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libglu1-mesa libxrender1 libxcursor1 libxft2 libxinerama1
+          python -m pip install -r requirements-optimization.txt gmsh==4.15.2
+          python -m unsteady --prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: grid-rc596
+          path: 'Airfoil Design & Analysis/unsteady_results/grid/'
+          if-no-files-found: error
+          retention-days: 7
+
+  simulate:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 265
+    strategy:
+      fail-fast: false
+      matrix:
+        angle: [4, 8, 12, 16, 20]
+    env:
+      ANGLE: ${{ matrix.angle }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - name: Install Gmsh, FFmpeg and verified SU2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libglu1-mesa libxrender1 libxcursor1 libxft2 libxinerama1
+          python -m pip install -r requirements-optimization.txt gmsh==4.15.2
+          url=https://github.com/su2code/SU2/releases/download/v8.6.0/SU2_v8.6.0_linux64-omp.zip
+          curl -fsSL --retry 3 "$url" -o su2.zip
+          echo 'b306dcb7e76caec54e376542916aae14a32abd6c2f6fa8b871ec10ffe80b41ac  su2.zip' | sha256sum -c -
+          unzip -q su2.zip bin/SU2_CFD
+          chmod +x bin/SU2_CFD
+      - name: Check time histories, vorticity, spectra and H.264 output
+        run: python -m pytest -q tests/test_unsteady*.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: grid-rc596
+          path: 'Airfoil Design & Analysis/unsteady_results/grid'
+      - name: Run physical time steps and animate the post-startup wake
+        run: |
+          SU2_CFD="$PWD/bin/SU2_CFD" python -u -m unsteady --angle "$ANGLE"
+          film="unsteady_results/a$ANGLE/wake.mp4"
+          frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$film")
+          test "$frames" = 600
+      - name: Show solver diagnostics
+        if: failure()
+        run: tail -100 "unsteady_results/raw/a$ANGLE/run.log" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wake-${{ matrix.angle }}
+          path: 'Airfoil Design & Analysis/unsteady_results/a${{ matrix.angle }}/'
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    needs: simulate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: 'Airfoil Design & Analysis/unsteady_results'
+          pattern: wake-*
+      - name: Compare mean forces and common spectral peaks
+        run: |
+          python -m pip install -r requirements-optimization.txt
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          for angle in 4 8 12 16 20; do
+            mv "unsteady_results/wake-$angle" "unsteady_results/a$angle"
+          done
+          python -m unsteady --summary
+          frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 unsteady_results/comparison.mp4)
+          test "$frames" = 600
+          cat unsteady_results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rc596-unsteady
+          path: 'Airfoil Design & Analysis/unsteady_results/'
+          if-no-files-found: error
+          retention-days: 30
