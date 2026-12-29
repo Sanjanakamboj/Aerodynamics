@@ -17,8 +17,8 @@ def _summary(result):
             f"Maximum |Cm| = {cfg['max_abs_cm']:g}"
         ),
         "",
-        "| Section | Camber | Location | Thickness | α (deg) | Cd | Cm | Result |",
-        "|---|---:|---:|---:|---:|---:|---:|---|",
+        "| Section | Camber | Location | Thickness | α (deg) | Coarse Cd | Verified Cd | Cm | Result |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
 
     def number(x, digits):
@@ -28,17 +28,31 @@ def _summary(result):
         label = "Reference" if i == 0 else f"#{i}"
         lines.append(
             f"| {label} · {row['name']} | {row['m']:.3%} | {row['p']:.2%} | {row['t']:.3%} | "
-            f"{number(row['alpha'], 3)} | {number(row['cd'], 6)} | {number(row['cm'], 5)} | "
+            f"{number(row['alpha'], 3)} | {number(row.get('screening_cd'), 6)} | "
+            f"{number(row['cd'], 6)} | {number(row['cm'], 5)} | "
             f"{row['reason'] or 'Feasible'} |"
         )
     lines.append("")
     if not result["winner"]:
         lines.append("**No candidate passed verification.** See history.csv for rejection reasons.")
+    elif result["winner"]["origin"] == "baseline":
+        lines.append("**Retain the reference.** No verified candidate reduced its drag.")
     elif result["drag_reduction_pct"] is None:
         lines.append("No drag comparison is available at the requested lift for the reference.")
     else:
         change = -result["drag_reduction_pct"]
-        lines.append(f"**Section drag change relative to the reference at equal lift: {change:+.2f}%**")
+        lines.append(
+            f"**Section drag changed by {change:+.2f}% relative to the reference at equal lift.**"
+        )
+    top = result["verified_finalists"][:2]
+    if len(top) == 2 and top[1]["cd"] - top[0]["cd"] < 1e-5:
+        lines += [
+            "",
+            (
+                "The two lowest drag estimates differ by less than one XFOIL output increment "
+                "(0.00001). Treat them as tied."
+            ),
+        ]
     counts = result["counts"]
     lines += [
         "",
@@ -49,14 +63,19 @@ def _summary(result):
     ]
     if result["evolution"]:
         de = result["evolution"]
+        unit = "generation" if de["generations"] == 1 else "generations"
         lines.append(
-            f"DE ran {de['generations']} generations and {de['evaluations']} evaluations. "
-            f"{de['message']}"
+            f"DE ran {de['generations']} {unit} and {de['evaluations']} evaluations. "
+            + (
+                "It met the stopping tolerance."
+                if de["converged"]
+                else "It reached the generation limit before convergence."
+            )
         )
     lines += [
         "",
         (
-            "The table uses XFOIL at 200 panels and 0.25° spacing. "
+            "Ranking uses XFOIL at 200 panels and 0.25° spacing. "
             "These are two-dimensional section predictions at one operating point."
         ),
     ]
@@ -118,9 +137,11 @@ def _plot(out, result, history, baseline, best, ref_df, best_df):
         search.cd.where(search.feasible).cummin().ffill(),
         where="post",
         color="#13796E",
-        label="Best so far",
+        label="Coarse minimum",
     )
-    progress.set(xlabel="Evaluation", ylabel="Drag coefficient", title="Feasible search points")
+    progress.set(
+        xlabel="Evaluation", ylabel="Drag coefficient", title="Coarse search before verification"
+    )
     progress.legend(frameon=False)
     for ax in (shape, polar, progress):
         ax.grid(alpha=0.16)

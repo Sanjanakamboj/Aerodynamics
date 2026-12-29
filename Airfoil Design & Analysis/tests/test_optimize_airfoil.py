@@ -74,6 +74,18 @@ def test_exact_and_interpolated_operating_point():
     assert (point.alpha, point.cd, point.cm) == pytest.approx((1.25, 0.008, -0.06))
 
 
+def test_exact_point_can_use_the_next_rising_pair_after_gap():
+    data = polar().assign(alpha=[0.0, 1.5, 2.0])
+    assert evaluate_polar(data, 0.6, 0.1, 0.5).exact
+    assert evaluate_polar(data, 0.5, 0.1, 0.5).reason == "alpha_gap"
+
+
+def test_empty_grid_only_allowed_for_continuous_search():
+    with pytest.raises(ValueError, match="whole percentage"):
+        OptimizationConfig(t_min=0.121, t_max=0.129).validate()
+    OptimizationConfig(mode="de", t_min=0.121, t_max=0.129).validate()
+
+
 @pytest.mark.parametrize(
     "changes",
     [
@@ -163,3 +175,36 @@ def test_xfoil_matches_saved_naca2412_reference(tmp_path):
     assert point.alpha == pytest.approx(expected.alpha, abs=0.1)
     assert point.cd == pytest.approx(expected.cd, rel=0.05)
     assert point.cm == pytest.approx(expected.cm, abs=0.005)
+
+
+def test_continuous_search_retains_a_better_eligible_reference(tmp_path):
+    def runner(req, timeout=20):
+        name = Path(req.airfoil).read_text().splitlines()[0]
+        return synthetic_polar(req).assign(CD=0.006 if name == "NACA 2412" else 0.012)
+
+    result = run_optimization(OptimizationConfig(mode="de", de_maxiter=1), tmp_path, runner)
+    assert result["winner"]["name"] == "NACA 2412"
+    assert result["drag_reduction_pct"] == 0
+    assert (tmp_path / "best.dat").read_bytes() == (tmp_path / "baseline.dat").read_bytes()
+
+
+def test_failed_verification_allows_next_ranked_candidate(tmp_path):
+    checked = []
+
+    def runner(req, timeout=20):
+        if req.n_panels == 200:
+            checked.append(Path(req.airfoil).read_text().splitlines()[0])
+            if 2 <= len(checked) <= 4:
+                raise RuntimeError("interrupted polar")
+        return synthetic_polar(req).assign(CD=0.01)
+
+    result = run_optimization(OptimizationConfig(mode="grid"), tmp_path, runner)
+    assert result["winner"]["name"] == checked[4]
+    assert len(checked) == 7
+
+
+def test_reuse_of_existing_result_directory_is_rejected(tmp_path):
+    (tmp_path / "best.dat").write_text("previous result")
+    with pytest.raises(ValueError, match="empty"):
+        run_optimization(OptimizationConfig(), tmp_path, synthetic_polar)
+    assert (tmp_path / "best.dat").read_text() == "previous result"

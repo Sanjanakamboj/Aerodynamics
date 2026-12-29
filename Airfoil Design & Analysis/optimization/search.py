@@ -102,6 +102,7 @@ def evaluate_polar(df, target_cl, max_abs_cm, alpha_step):
     rows = df.sort_values("alpha")[columns].to_numpy(dtype=float)
     if not np.isfinite(rows).all() or np.any(np.diff(rows[:, 0]) <= 0):
         return PolarMetrics("invalid_polar")
+    gap = False
     for left, right in pairwise(rows):
         a0, cl0, cd0, cm0 = left
         a1, cl1, cd1, cm1 = right
@@ -110,7 +111,9 @@ def evaluate_polar(df, target_cl, max_abs_cm, alpha_step):
         if not cl0 <= target_cl <= cl1 or cl1 <= cl0:
             continue
         if not np.isclose(a1 - a0, alpha_step, atol=1e-6):
-            return PolarMetrics("alpha_gap")
+            # An exact right endpoint may have a valid neighbour on its other side.
+            gap = True
+            continue
         if min(cd0, cd1) <= 0:
             return PolarMetrics("non_positive_cd")
         f = (target_cl - cl0) / (cl1 - cl0)
@@ -119,7 +122,7 @@ def evaluate_polar(df, target_cl, max_abs_cm, alpha_step):
         cm = float(cm0 + f * (cm1 - cm0))
         reason = "cm_limit" if abs(cm) > max_abs_cm else ""
         return PolarMetrics(reason, alpha, cd, cm, bool(f == 0 or f == 1))
-    return PolarMetrics("no_pre_stall_bracket")
+    return PolarMetrics("alpha_gap" if gap else "no_pre_stall_bracket")
 
 
 def _simulate(design, cfg, runner, step, panels):
@@ -224,23 +227,42 @@ def run_optimization(cfg, output_dir, polar_runner=None):
         }
         print(f"DE complete. {result.nfev} evaluations. {result.message}", flush=True)
 
-    # Verify the leading designs from EACH phase, even if the other phase dominates.
+    # Take up to three verified designs per method, trying at most six each.
     verified = []
     seen = set()
     for stage, pool in pools.items():
-        count = 0
+        attempts = count = 0
         for design in sorted(pool, key=pool.get):
             key = tuple(round(x, 6) for x in design[:3])
             if key in seen:
                 continue
             seen.add(key)
+            attempts += 1
             row = evaluate(design, "verify")
             row["origin"] = stage
+            row["screening_cd"] = pool[design]
             if row["feasible"]:
                 verified.append(row)
-            count += 1
-            if count == 3:
+                count += 1
+            if count == 3 or attempts == 6:
                 break
+
+    # Retain a better in-domain baseline, but never mask a failed search with it.
+    eligible = baseline in pools["grid"] or (
+        cfg.mode != "grid"
+        and cfg.t_min <= baseline.t <= cfg.t_max
+        and baseline.m <= 0.06
+        and (not baseline.m or 0.2 <= baseline.p <= 0.6)
+    )
+    if (
+        verified
+        and eligible
+        and reference["feasible"]
+        and reference["cd"] < min(r["cd"] for r in verified)
+    ):
+        retained = evaluate(baseline, "verify")
+        retained["origin"] = "baseline"
+        verified.append(retained)
 
     verified.sort(key=lambda row: row["cd"])
     winner = verified[0] if verified else None
