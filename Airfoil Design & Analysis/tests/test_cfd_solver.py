@@ -9,7 +9,7 @@ import pytest
 
 from cfd import LIFTS, REYNOLDS
 from cfd.__main__ import CASES, SCALES, collect, digest, run_case, summarize
-from cfd.solver import assess, configuration, wall_resolution
+from cfd.solver import assess, configuration, solve, wall_resolution
 
 
 def test_incompressible_configuration():
@@ -70,6 +70,31 @@ def test_rejects_invalid_drag(tmp_path, bad):
     fake_output(tmp_path, cd=bad)
     with pytest.raises(ValueError, match="Nonphysical"):
         assess(tmp_path, 200000)
+
+
+@pytest.mark.parametrize("settles", [True, False])
+def test_retry_changes_only_cfl_and_keeps_unsettled_results(
+    tmp_path, monkeypatch, settles
+):
+    path = tmp_path / "case"
+    path.mkdir()
+    mesh = tmp_path / "grid.su2"
+    mesh.write_text("shared mesh")
+
+    def run(cmd, *, cwd, **kwargs):
+        fake_output(cwd, reached=settles and (cwd / "first_attempt").exists())
+        (cwd / "surface.csv").touch()
+
+    monkeypatch.setattr("cfd.solver.subprocess.run", run)
+    data = solve(path, mesh, 200000, 3, "sst")
+    assert data["attempts"] == 2 and data["first_reason"] == "iteration limit"
+    assert data["converged"] == settles
+    initial = path / "first_attempt"
+    assert not assess(initial, 200000)["converged"]
+    assert "5.0, 25," in (initial / "case.cfg").read_text()
+    assert (initial / "case.cfg").read_text().replace("5.0, 25,", "5.0, 12,") == (
+        path / "case.cfg"
+    ).read_text()
 
 
 def test_assemble_cases_and_keep_missing_angles(tmp_path, monkeypatch):

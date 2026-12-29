@@ -13,7 +13,7 @@ SCALES = {"standard": 1.0, "fine": 1.4}
 SERIES = (
     ("sst", "standard", REYNOLDS, (0.75, 1.5, 2.25, 3.0, 3.75, 4.5)),
     ("sst", "fine", (200_000,), (0.75, 1.5, 2.25, 3.0, 3.75, 4.5)),
-    ("lm", "standard", REYNOLDS, (0.0, 1.0, 2.0, 3.0, 4.0, 5.0)),
+    ("lm", "standard", REYNOLDS, (0.5, 1.0, 2.0, 3.0, 4.0, 4.5)),
 )
 CASES = {
     f"{model}-{mesh}-{re}-a{i}": {

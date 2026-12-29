@@ -9,7 +9,7 @@ import subprocess
 from collections import deque
 
 
-def configuration(reynolds, alpha, *, model="sst", iterations=6000):
+def configuration(reynolds, alpha, *, model="sst", iterations=6000, retry=False):
     if not (10_000 <= reynolds <= 10_000_000 and -10 <= alpha <= 10):
         raise ValueError("Invalid Reynolds number or angle")
     if model not in ("lm", "sst"):
@@ -17,6 +17,9 @@ def configuration(reynolds, alpha, *, model="sst", iterations=6000):
     transition = (
         "KIND_TRANS_MODEL= LM\nLM_OPTIONS= MENTER_LANGTRY" if model == "lm" else ""
     )
+    # Small force oscillations persist at high CFL in the fully turbulent sweep.
+    # A retry changes pseudo-time stepping only, never the acceptance criteria.
+    cfl_max = (50 if retry else 200) if model == "lm" else (12 if retry else 25)
     rad = math.radians(alpha)
     return f"""SOLVER= INC_RANS
 KIND_TURB_MODEL= SST
@@ -44,7 +47,7 @@ MARKER_MONITORING= (airfoil)
 NUM_METHOD_GRAD= WEIGHTED_LEAST_SQUARES
 CFL_NUMBER= 8
 CFL_ADAPT= YES
-CFL_ADAPT_PARAM= (0.5, 1.4, 5.0, 200, 0.1, 30)
+CFL_ADAPT_PARAM= (0.5, 1.4, 5.0, {cfl_max}, 0.1, 30)
 LINEAR_SOLVER= FGMRES
 LINEAR_SOLVER_PREC= ILU
 LINEAR_SOLVER_ERROR= 1E-3
@@ -142,10 +145,13 @@ def assess(directory, reynolds):
     }
 
 
-def solve(directory, mesh, reynolds, alpha, model):
-    """Keep inputs and raw history for review, including cases that reach the cap."""
+def _attempt(directory, mesh, reynolds, alpha, model, retry):
     settings = configuration(
-        reynolds, alpha, model=model, iterations=9000 if model == "lm" else 6000
+        reynolds,
+        alpha,
+        model=model,
+        iterations=9000 if model == "lm" else 7500,
+        retry=retry,
     )
     (directory / "case.cfg").write_text(settings)
     local_mesh = directory / "mesh.su2"
@@ -158,8 +164,21 @@ def solve(directory, mesh, reynolds, alpha, model):
                 stdout=log,
                 stderr=subprocess.STDOUT,
                 check=True,
-                timeout=1800,
+                timeout=2400,
             )
         return assess(directory, reynolds)
     finally:
         local_mesh.unlink()
+
+
+def solve(directory, mesh, reynolds, alpha, model):
+    """Retry unsettled cases once from freestream and preserve both histories."""
+    first = _attempt(directory, mesh, reynolds, alpha, model, retry=False)
+    if first["converged"]:
+        return {**first, "attempts": 1}
+    rejected = directory / "first_attempt"
+    rejected.mkdir()
+    for name in ("case.cfg", "history.csv", "run.log", "surface.csv", "surface.vtk"):
+        (directory / name).rename(rejected / name)
+    second = _attempt(directory, mesh, reynolds, alpha, model, retry=True)
+    return {**second, "attempts": 2, "first_reason": first["reason"]}

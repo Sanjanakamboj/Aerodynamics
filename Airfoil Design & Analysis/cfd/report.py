@@ -92,13 +92,15 @@ def write_report(
     out.mkdir(parents=True, exist_ok=True)
     main = matched[(matched.model == "sst") & (matched.mesh == "standard")]
     failures = polars[~polars.converged.eq(True)]
+    retries = int(polars["attempts"].eq(2).sum()) if "attempts" in polars else 0
     lines = [
         "# RC 596 drag at matched lift",
         "",
         (
             f"Standard SST matched **{main.status.eq('ok').sum()}/{len(main)}** lift targets. "
             f"Across all sweeps, **{len(failures)}/{len(polars)}** SU2 angle cases "
-            "lacked a converged result."
+            f"lacked a converged result. {retries} cases needed a second attempt with "
+            "a lower maximum CFL and the same convergence criteria."
         ),
         "",
         (
