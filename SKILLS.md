@@ -5,14 +5,9 @@ engineering practices demonstrated across the projects in this repo.
 
 ## Aerodynamics & Numerical Methods
 
-- **Thin airfoil theory** — Fourier-series camber-line solution, zero-lift
-  angle and quarter-chord moment, validated against textbook values.
-  ([Thin Airfoil Theory](Thin%20Airfoil%20Theory/))
-- **Vortex panel methods** — linear-strength (Kuethe & Chow) panel
-  method with the Kutta condition; diagnosed and fixed a checkerboard
-  node-to-node instability present in a naive constant-strength
-  formulation.
-  ([Thin Airfoil Theory](Thin%20Airfoil%20Theory/))
+- **Thin airfoil theory and vortex panels** — I compared panel predictions of lift, pitching moment and surface pressure with analytical solutions and [wind-tunnel measurements](Thin%20Airfoil%20Theory/VALIDATION.md).
+- **Section loads** — I integrated surface pressure to calculate [spar reactions and flap hinge moments](Thin%20Airfoil%20Theory/LOADS.md).
+- **Unsteady aerodynamics and aeroelasticity** — I checked a discrete wake against Theodorsen theory and solved for [flutter and divergence](Thin%20Airfoil%20Theory/FLUTTER.md) in pitch and plunge.
 - **Prandtl lifting-line theory** — Fourier-coefficient solution of the
   compatibility equation for circulation, span loading, induced drag,
   and Oswald efficiency; extended to a non-uniform upwash field (wake
@@ -59,10 +54,7 @@ engineering practices demonstrated across the projects in this repo.
   reparametrization), confirmed with before/after numerical evidence
   rather than visual inspection alone.
   ([Airfoil Design & Analysis](Airfoil%20Design%20%26%20Analysis/))
-- **Verification-first development** — every derived physical quantity
-  in this repo (lift-curve slope, stagnation points, force coefficients,
-  panel convergence, thin-airfoil-theory limits) is checked against a
-  closed-form or textbook reference in code, not just plotted.
+- **Numerical verification** — I checked lift and local pressure separately under [mesh refinement](Thin%20Airfoil%20Theory/VERIFICATION.md).
 - **Git workflow** — feature branching, isolated worktrees to avoid
   disturbing unrelated local state, and pull-request-based delivery.
 

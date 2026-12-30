@@ -7,7 +7,7 @@ These studies connect potential flow and lifting-line theory with airfoil design
 | Folder | Focus | Report or results |
 | --- | --- | --- |
 | [Formation Flight](Formation%20Flight/) | Wake interaction, roll trim and drag | [Flight report](Formation%20Flight/Report/Formation%20Flight%20Report.pdf) |
-| [Thin Airfoil Theory](Thin%20Airfoil%20Theory/) | Camber, lift and pitching moment | [Notebook](Thin%20Airfoil%20Theory/Thin%20Airfoil%20Theory.ipynb) |
+| [Thin Airfoil Theory](Thin%20Airfoil%20Theory/) | Panel verification, wind-tunnel data, loads and flutter | [Seven studies](Thin%20Airfoil%20Theory/README.md) |
 | [Airfoil Design & Analysis](Airfoil%20Design%20%26%20Analysis/) | Geometry and XFOIL polars | [Polar comparison](Airfoil%20Design%20%26%20Analysis/Comparisons/NACA0012_vs_NACA2412_vs_SC20714/polar_Re1000000.png) |
 | [UAV airfoil selection](UAV%20airfoil%20selection/) | Cruise efficiency and low-speed performance | [Selection report](UAV%20airfoil%20selection/results/milestone4_final_selection_report.md) |
 | [Boundary layer transition](Boundary%20layer%20transition/) | Laminar separation and drag sensitivity | [Results](Boundary%20layer%20transition/RESULTS.md) |
@@ -31,15 +31,15 @@ At equal lift, the leader’s wake produces an uneven load on the trailing wing.
 
 ### Thin airfoil theory
 
-For the NACA 2412, the thin airfoil calculation gives a zero-lift angle of **−2.06°**. At 5° incidence it predicts a lift coefficient of 0.775. A vortex panel model that retains the section thickness gives 0.851.
+On a NACA 2412 at 5°, refining the mesh changed lift by **0.08%**. The original trailing-edge pressure estimate fell from −2.24 to −182.78. I checked the panel method against the exact Joukowski solution and published wind-tunnel data, then compared loads at equal lift. A separate pitch and plunge model shows when flutter or static divergence occurs first.
 
 <p align="center">
-  <a href="Thin%20Airfoil%20Theory/pressure.png"><img src="Thin%20Airfoil%20Theory/pressure.png" width="680" alt="Pressure coefficient along both surfaces of the NACA 2412."></a>
+  <a href="Thin%20Airfoil%20Theory/results/trailing_edge.png"><img src="Thin%20Airfoil%20Theory/results/trailing_edge.png" width="820" alt="NACA 2412 lift and surface pressure under mesh refinement with three trailing-edge treatments."></a>
   <br>
-  <em>The panel calculation resolves the pressure difference across the section.</em>
+  <em>The pressure at the nearest panel depends on how the gap is modelled. The right plot compares pressure at a fixed station.</em>
 </p>
 
-[Section coordinates](Thin%20Airfoil%20Theory/Geometry.xlsx) · [Method and checks](Thin%20Airfoil%20Theory/README.md)
+[Seven studies](Thin%20Airfoil%20Theory/README.md) · [Wind-tunnel comparison](Thin%20Airfoil%20Theory/VALIDATION.md) · [Flutter and divergence](Thin%20Airfoil%20Theory/FLUTTER.md) · [Notebook](Thin%20Airfoil%20Theory/Thin%20Airfoil%20Theory.ipynb)
 
 ### Airfoil geometry and performance
 
