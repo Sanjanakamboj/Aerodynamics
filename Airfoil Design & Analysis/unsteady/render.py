@@ -9,7 +9,7 @@ from matplotlib.animation import FFMpegWriter
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
-from . import ANGLES, QUARTER_ANGLES, QUARTER_WINDOWS
+from . import ANGLES, ONSET_ANGLES, QUARTER_ANGLES, QUARTER_WINDOWS
 
 PAPER = "#0d1725"
 INK = "#f1f6fc"
@@ -191,10 +191,15 @@ def render(
 def comparison_movie(root, angles=ANGLES, *, model="sst"):
     """Arrange time-aligned vorticity panels with one shared scale and clock."""
     label = "SST + LM" if model == "lm" else "SST"
-    if tuple(angles) == QUARTER_ANGLES:
+    angles = tuple(angles)
+    if angles == QUARTER_ANGLES:
         lift, wake = QUARTER_WINDOWS
         _comparison_panel(root, lift, "comparison-lift.mp4", label)
         _comparison_panel(root, wake, "comparison-wake.mp4", label)
+    elif angles == ONSET_ANGLES:
+        groups = (angles[:9], angles[9:15], angles[15:])
+        for index, group in enumerate(groups, 1):
+            _comparison_panel(root, group, f"comparison-{index}.mp4", label)
     else:
         _comparison_panel(root, angles, "comparison.mp4", label)
 
@@ -225,13 +230,15 @@ def _comparison_panel(root, angles, filename, label):
             f"{source}crop=1200:472:40:84,scale=744:292:flags=lanczos,pad=840:296:96:2:0x0d1725,"
             f"drawtext=fontfile={font}:text={angle:g}°:fontcolor=white:fontsize={size}:x=(96-tw)/2:y=(h-th)/2[r{index}]"
         )
-    if len(angles) == 9:
+    if len(angles) in (6, 9):
+        rows = len(angles) // 3
         graph.append("[head]pad=2520:82:840:0:0x0d1725[top]")
-        for row in range(3):
+        for row in range(rows):
             tiles = "".join(f"[r{3 * row + col}]" for col in range(3))
             graph.append(f"{tiles}hstack=inputs=3:shortest=1[row{row}]")
+        stack = "".join(f"[row{row}]" for row in range(rows))
         graph.append(
-            "[top][row0][row1][row2]vstack=inputs=4:shortest=1,format=yuv420p[out]"
+            f"[top]{stack}vstack=inputs={rows + 1}:shortest=1,format=yuv420p[out]"
         )
     else:
         tiles = "".join(f"[r{i}]" for i in range(len(angles)))

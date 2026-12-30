@@ -10,7 +10,13 @@ ANGLES = (4, 8, 12, 16, 20)
 STALL_ANGLES = tuple(range(12, 21))
 QUARTER_WINDOWS = (_quarter_window(13, 15), _quarter_window(16, 17))
 QUARTER_ANGLES = QUARTER_WINDOWS[0] + QUARTER_WINDOWS[1]
-SWEEPS = {"overview": ANGLES, "stall": STALL_ANGLES, "quarter": QUARTER_ANGLES}
+ONSET_ANGLES = _quarter_window(8, 13)
+SWEEPS = {
+    "overview": ANGLES,
+    "stall": STALL_ANGLES,
+    "quarter": QUARTER_ANGLES,
+    "onset": ONSET_ANGLES,
+}
 SUPPORTED_ANGLES = tuple(sorted(set().union(*SWEEPS.values())))
 RE = 200_000
 DT = 0.02

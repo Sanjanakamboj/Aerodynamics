@@ -9,10 +9,10 @@ on:
         default: sst
         options: [sst, lm]
       sweep:
-        description: 'Overview (4° to 20° by 4°), stall (12° to 20° by 1°), quarter (13° to 15° and 16° to 17° by 0.25°)'
+        description: 'Overview (4°–20° by 4°), stall (12°–20° by 1°), quarter (13°–15° and 16°–17° by 0.25°), onset (8°–13° by 0.25°)'
         type: choice
         default: overview
-        options: [overview, stall, quarter]
+        options: [overview, stall, quarter, onset]
   pull_request:
     branches: [main]
     paths:
@@ -30,7 +30,7 @@ defaults:
 
 env:
   MODEL: ${{ github.event_name == 'pull_request' && 'lm' || inputs.model || 'sst' }}
-  SWEEP: ${{ github.event_name == 'pull_request' && 'quarter' || inputs.sweep || 'overview' }}
+  SWEEP: ${{ github.event_name == 'pull_request' && 'onset' || inputs.sweep || 'overview' }}
   MPLBACKEND: Agg
   OPENBLAS_NUM_THREADS: '1'
   OMP_NUM_THREADS: '2'
@@ -122,7 +122,7 @@ jobs:
   compare:
     needs: simulate
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,12 +148,25 @@ jobs:
           movies=(comparison.mp4)
           if [[ "$SWEEP" == quarter ]]; then
             movies=(comparison-lift.mp4 comparison-wake.mp4)
+          elif [[ "$SWEEP" == onset ]]; then
+            movies=(comparison-1.mp4 comparison-2.mp4 comparison-3.mp4)
           fi
           for movie in "${movies[@]}"; do
             frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "unsteady_results/$movie")
             test "$frames" = 600
           done
           cat unsteady_results/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the onset movies and summary separately from the full case histories
+        if: env.SWEEP == 'onset'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rc596-onset-report
+          path: |
+            Airfoil Design & Analysis/unsteady_results/summary.md
+            Airfoil Design & Analysis/unsteady_results/comparison.csv
+            Airfoil Design & Analysis/unsteady_results/comparison-*.mp4
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ env.MODEL == 'lm' && 'rc596-unsteady-lm' || 'rc596-unsteady' }}
