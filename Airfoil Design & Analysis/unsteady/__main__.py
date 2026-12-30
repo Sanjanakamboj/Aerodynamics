@@ -3,6 +3,7 @@
 import argparse
 import json
 import shutil
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,18 @@ import pandas as pd
 
 from cfd import digest
 
-from . import ANGLES, DT, RE, STALL_ANGLES, START, STEPS, STRIDE, SWEEPS
+from . import (
+    ANGLES,
+    DT,
+    QUARTER_ANGLES,
+    RE,
+    STALL_ANGLES,
+    START,
+    STEPS,
+    STRIDE,
+    SUPPORTED_ANGLES,
+    SWEEPS,
+)
 from .analysis import UNRELIABLE, analyze, onset_report, parse_history
 from .fields import sample
 from .render import comparison_movie, render
@@ -104,7 +116,7 @@ def summary(root, angles=ANGLES):
         lines.append(
             f"| {r['angle']}° | {r['cl_mean']:.5f} | {r['cd_mean']:.5f} | {r['cl_std']:.5f} | {r['fraction_meeting_target']:.1%} | {label} | {r['diagnosis']} |"
         )
-    if angles == STALL_ANGLES:
+    if angles in (STALL_ANGLES, QUARTER_ANGLES):
         lines.extend(["", *onset_report(records)])
     lines.extend(
         [
@@ -127,6 +139,17 @@ def summary(root, angles=ANGLES):
     print(report)
 
 
+def parse_angle(raw):
+    """Match the exact decimal to a preset number, keeping whole degrees as ints."""
+    try:
+        value = Decimal(raw)
+    except InvalidOperation as exc:
+        raise argparse.ArgumentTypeError("Invalid angle") from exc
+    if not value.is_finite() or value not in SUPPORTED_ANGLES:
+        raise argparse.ArgumentTypeError("Angle outside the available sweeps")
+    return SUPPORTED_ANGLES[SUPPORTED_ANGLES.index(value)]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("unsteady_results"))
@@ -134,13 +157,13 @@ def main():
         "--sweep",
         choices=SWEEPS,
         default="overview",
-        help="Choose the five-angle overview or the stall sweep from 12° to 20° in 1° steps",
+        help="Choose overview, stall (12° to 20° by 1°), or quarter (13° to 15° and 16° to 17° by 0.25°)",
     )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(
         "--plan", action="store_true", help="Print the selected angles as JSON"
     )
-    group.add_argument("--angle", type=int)
+    group.add_argument("--angle", type=parse_angle)
     group.add_argument("--summary", action="store_true")
     group.add_argument("--prepare", action="store_true")
     args = parser.parse_args()

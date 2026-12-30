@@ -132,7 +132,7 @@ def rotation(angle):
 
 
 def prepare_mesh(grid):
-    """Generate one shared mesh so the five angles use identical connectivity."""
+    """Generate one shared mesh so all angles use identical connectivity."""
     grid.mkdir(parents=True, exist_ok=False)
     stats = build_mesh(grid / "mesh.su2")
     RC596.geometry().export_dat(grid / "RC596.dat")

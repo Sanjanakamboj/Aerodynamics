@@ -6,6 +6,7 @@ import pytest
 from unsteady import (
     ANGLES,
     DT,
+    QUARTER_ANGLES,
     RE,
     STALL_ANGLES,
     START,
@@ -101,7 +102,7 @@ def test_wake_mesh(tmp_path):
     assert stats["triangles"] > 30000 and stats["quads"] > 5000
 
 
-@pytest.mark.parametrize("angles", [ANGLES, STALL_ANGLES])
+@pytest.mark.parametrize("angles", [ANGLES, STALL_ANGLES, QUARTER_ANGLES])
 def test_comparison_requires_all_verified_sections(tmp_path, angles):
     import json
 
@@ -136,7 +137,7 @@ def test_comparison_requires_all_verified_sections(tmp_path, angles):
     summary(tmp_path, angles)
     assert list(pd.read_csv(tmp_path / "comparison.csv").angle) == list(angles)
     report = (tmp_path / "summary.md").read_text()
-    assert ("stall angle unresolved" in report) == (angles == STALL_ANGLES)
+    assert ("stall angle unresolved" in report) == (angles != ANGLES)
     (tmp_path / f"a{angles[1]}" / "mesh.su2").write_bytes(b"changed")
     with pytest.raises(ValueError, match="Inconsistent"):
         summary(tmp_path, angles)
@@ -150,15 +151,39 @@ def test_sweep_plan(monkeypatch, capsys):
     for args, expected in [
         ([], [4, 8, 12, 16, 20]),
         (["--sweep", "stall"], list(range(12, 21))),
+        (
+            ["--sweep", "quarter"],
+            [
+                13,
+                13.25,
+                13.5,
+                13.75,
+                14,
+                14.25,
+                14.5,
+                14.75,
+                15,
+                16,
+                16.25,
+                16.5,
+                16.75,
+                17,
+            ],
+        ),
     ]:
         monkeypatch.setattr("sys.argv", ["unsteady", "--plan", *args])
         main()
-        assert json.loads(capsys.readouterr().out) == expected
+        planned = json.loads(capsys.readouterr().out)
+        assert [str(a) for a in planned] == [str(a) for a in expected]
 
     for args in [
         ["--angle", "13"],
         ["--sweep", "stall", "--angle", "8"],
         ["--sweep", "other", "--plan"],
+        ["--sweep", "quarter", "--angle", "12"],
+        ["--sweep", "stall", "--angle", "13.25"],
+        ["--sweep", "quarter", "--angle", "15.5"],
+        ["--sweep", "quarter", "--angle", "13.2500000000000001"],
     ]:
         monkeypatch.setattr("sys.argv", ["unsteady", *args])
         with pytest.raises(SystemExit, match="2"):
@@ -191,3 +216,69 @@ def test_separate_lift_turnover_and_wake_onset():
     rows[5]["cl_mean"] = np.nan
     with pytest.raises(ValueError):
         onset_report(rows)
+
+
+@pytest.mark.parametrize(
+    "token,tag",
+    [("13.00", "13"), ("13.25", "13.25"), ("16.50", "16.5"), ("16.75", "16.75")],
+)
+def test_quarter_cli_paths(tmp_path, monkeypatch, token, tag):
+    from unsteady import __main__ as cli
+
+    def fake_solve(folder, angle, *, grid):
+        assert folder.name == f"a{tag}"
+        assert angle == float(token)
+        return {}
+
+    calls = []
+    monkeypatch.setattr(cli, "solve", fake_solve)
+    monkeypatch.setattr(cli, "postprocess", lambda *args: calls.append(args))
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "unsteady",
+            "--out",
+            str(tmp_path),
+            "--sweep",
+            "quarter",
+            "--angle",
+            token,
+        ],
+    )
+    cli.main()
+    assert calls[0][1] == tmp_path / f"a{tag}"
+
+
+def test_quarter_summary_keeps_windows_separate():
+    from unsteady.analysis import UNRELIABLE, onset_report
+
+    rows = [
+        {
+            "angle": a,
+            "cl_mean": 1.4 - 0.03 * abs(a - 13.75) if a <= 15 else 1.0,
+            "dominant_st": 0.625 if a >= 16.5 else None,
+            "diagnosis": "ok",
+        }
+        for a in QUARTER_ANGLES
+    ]
+    _, lift, wake = onset_report(rows)
+    assert "13.75°" in lift and "falls to" in lift and "14°" in lift
+    assert "occurs at 16.5°" in wake and "16.25°" in wake
+    for r in rows:
+        r["cl_first_half"] = r["cl_second_half"] = r["cl_mean"]
+    rows[4]["cl_first_half"] = 1.41
+    assert "ranking changes" in onset_report(rows)[1]
+    rows[8]["cl_mean"] = 1.6
+    rows[9]["dominant_st"] = 0.625
+    _, lift, wake = onset_report(rows)
+    assert "unresolved" in lift and "falls to" not in lift
+    assert "already present at 16°" in wake and "15°" not in wake
+    assert "not continuous" in wake
+    rows[1]["dominant_st"] = 0.2
+    assert "13.25°" in onset_report(rows)[2]
+    with pytest.raises(ValueError):
+        onset_report(rows[:-1])
+    with pytest.raises(ValueError):
+        onset_report(rows[:1] + rows)
+    rows[4]["diagnosis"] = UNRELIABLE
+    assert "withheld" in onset_report(rows)[0]
