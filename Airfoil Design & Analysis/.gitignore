@@ -4,3 +4,4 @@ multifidelity_results/
 .pytest_cache/
 .ruff_cache/
 unsteady_results/
+study/
