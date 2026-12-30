@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy.signal import detrend
 
-from . import STALL_ANGLES
+from . import QUARTER_ANGLES, QUARTER_WINDOWS, STALL_ANGLES
 
 UNRELIABLE = "Inconclusive inner convergence"
 FLOW = ["rms[P]", "rms[U]", "rms[V]"]
@@ -114,6 +114,8 @@ def analyze(history, wake):
         raise ValueError("Mismatched wake and force sampling windows")
     metrics = {
         "cl_mean": float(history.CL.mean()),
+        "cl_first_half": float(history.CL.iloc[: len(history) // 2].mean()),
+        "cl_second_half": float(history.CL.iloc[len(history) // 2 :].mean()),
         "cd_mean": float(history.CD.mean()),
         "cl_ptp": float(np.ptp(history.CL.to_numpy())),
         "t_start": float(history.time.iloc[0]),
@@ -143,8 +145,9 @@ def analyze(history, wake):
 
 def onset_report(records):
     """Report discrete observations only for a complete, reliable fine sweep."""
-    if tuple(r["angle"] for r in records) != STALL_ANGLES:
-        raise ValueError("Expected the full 12° to 20° sweep in order")
+    angles = tuple(r["angle"] for r in records)
+    if angles not in (STALL_ANGLES, QUARTER_ANGLES):
+        raise ValueError("Expected a complete stall or quarter sweep in order")
     for row in records:
         st = row["dominant_st"]
         if not np.isfinite(row["cl_mean"]) or (
@@ -157,9 +160,24 @@ def onset_report(records):
             f"- Onset estimates withheld due to poor inner convergence at {', '.join(bad)}."
         ]
 
+    if angles == STALL_ANGLES:
+        return [_lift_report(records), _wake_report(records)]
+    split = len(QUARTER_WINDOWS[0])
+    low, high = records[:split], records[split:]
+    lines = [
+        "- The two quarter-degree windows leave 15° to 16° unsampled between endpoints.",
+        _lift_report(low),
+    ]
+    if any(r["dominant_st"] is not None for r in low):
+        lines.append(_wake_report(low))
+    lines.append(_wake_report(high, scope=" in the 16° to 17° window"))
+    return lines
+
+
+def _lift_report(records):
     peak = max(r["cl_mean"] for r in records)
     maxima = [i for i, r in enumerate(records) if r["cl_mean"] == peak]
-    where = ", ".join(f"{STALL_ANGLES[i]}°" for i in maxima)
+    where = ", ".join(f"{records[i]['angle']}°" for i in maxima)
     lift = f"- The highest sampled mean CL is {peak:.5f} at {where}."
     i = maxima[0]
     if len(maxima) == 1 and 0 < i < len(records) - 1:
@@ -171,20 +189,37 @@ def onset_report(records):
     else:
         lift += " A tied or endpoint maximum leaves the stall angle unresolved."
 
+    if len(maxima) == 1 and all(
+        "cl_first_half" in r and "cl_second_half" in r for r in records
+    ):
+        for name in ("cl_first_half", "cl_second_half"):
+            if any(
+                other[name] >= records[i][name]
+                for j, other in enumerate(records)
+                if j != i
+            ):
+                lift += " The peak ranking changes or ties between averaging windows."
+                break
+    return lift
+
+
+def _wake_report(records, scope=""):
     first = next(
         (i for i, r in enumerate(records) if r["dominant_st"] is not None), None
     )
     if first is None:
-        wake = (
-            "- No persistent peak is shared by lift and both wake probes in this sweep."
-        )
+        wake = f"- No persistent peak is shared by lift and both wake probes{scope}."
     elif first == 0:
-        wake = "- A shared peak is already present at 12°. Its onset could be earlier."
+        wake = f"- A shared peak is already present at {records[0]['angle']}°. Its onset could be earlier."
     else:
         row = records[first]
         wake = (
-            f"- The first shared persistent peak occurs at {row['angle']}° "
+            f"- The first shared persistent peak{scope} occurs at {row['angle']}° "
             f"(St = {row['dominant_st']:.4f}). The preceding case at {records[first - 1]['angle']}° "
             "does not meet that criterion."
         )
-    return [lift, wake]
+    if first is not None and any(
+        r["dominant_st"] is None for r in records[first + 1 :]
+    ):
+        wake += " Detection is not continuous across the higher sampled angles in this window."
+    return wake

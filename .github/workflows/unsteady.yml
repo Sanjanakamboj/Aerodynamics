@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       sweep:
-        description: 'Overview (4°, 8°, 12°, 16°, 20°) or stall (12° to 20° in 1° steps)'
+        description: 'Overview (4° to 20° by 4°), stall (12° to 20° by 1°), quarter (13° to 15° and 16° to 17° by 0.25°)'
         type: choice
         default: overview
-        options: [overview, stall]
+        options: [overview, stall, quarter]
   pull_request:
     branches: [main]
     paths:
@@ -24,7 +24,7 @@ defaults:
     working-directory: 'Airfoil Design & Analysis'
 
 env:
-  SWEEP: ${{ github.event_name == 'pull_request' && 'stall' || inputs.sweep || 'overview' }}
+  SWEEP: ${{ github.event_name == 'pull_request' && 'quarter' || inputs.sweep || 'overview' }}
   MPLBACKEND: Agg
   OPENBLAS_NUM_THREADS: '1'
   OMP_NUM_THREADS: '2'
@@ -139,8 +139,14 @@ jobs:
             mv "$folder" "unsteady_results/a${folder##*-}"
           done
           python -m unsteady --sweep "$SWEEP" --summary
-          frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 unsteady_results/comparison.mp4)
-          test "$frames" = 600
+          movies=(comparison.mp4)
+          if [[ "$SWEEP" == quarter ]]; then
+            movies=(comparison-lift.mp4 comparison-wake.mp4)
+          fi
+          for movie in "${movies[@]}"; do
+            frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "unsteady_results/$movie")
+            test "$frames" = 600
+          done
           cat unsteady_results/summary.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

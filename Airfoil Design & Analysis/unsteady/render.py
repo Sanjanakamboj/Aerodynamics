@@ -9,7 +9,7 @@ from matplotlib.animation import FFMpegWriter
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
-from . import ANGLES, STALL_ANGLES
+from . import ANGLES, QUARTER_ANGLES, QUARTER_WINDOWS
 
 PAPER = "#0d1725"
 INK = "#f1f6fc"
@@ -116,7 +116,7 @@ def _trace(fig, left, t, series, name, color, span):
     return update
 
 
-def render(out: Path, angle: int, x, y, omega, times, body, history) -> None:
+def render(out: Path, angle: float, x, y, omega, times, body, history) -> None:
     """Write the measured post-startup frames, one snapshot per video frame."""
     times = np.asarray(times)
     if len(times) < 2 or not np.isfinite(times).all() or np.any(np.diff(times) <= 0):
@@ -181,6 +181,15 @@ def render(out: Path, angle: int, x, y, omega, times, body, history) -> None:
 
 def comparison_movie(root, angles=ANGLES):
     """Arrange time-aligned vorticity panels with one shared scale and clock."""
+    if tuple(angles) == QUARTER_ANGLES:
+        lift, wake = QUARTER_WINDOWS
+        _comparison_panel(root, lift, "comparison-lift.mp4")
+        _comparison_panel(root, wake, "comparison-wake.mp4")
+    else:
+        _comparison_panel(root, angles, "comparison.mp4")
+
+
+def _comparison_panel(root, angles, filename):
     import subprocess
 
     # The crops follow the 1280 x 720 layout in render(). Use only one copy
@@ -197,14 +206,16 @@ def comparison_movie(root, angles=ANGLES):
         ),
         "[title][clock]hstack[head]",
     ]
+    # Keep the longest label (e.g. 16.75°) inside the 96-pixel gutter.
+    size = 21 if any(a % 1 for a in angles) else 30
     for index, angle in enumerate(angles):
-        cmd.extend(["-threads", "1", "-i", str(root / f"a{angle}" / "wake.mp4")])
+        cmd.extend(["-threads", "1", "-i", str(root / f"a{angle:g}" / "wake.mp4")])
         source = f"[{index}:v]" if index else "[frame0]"
         graph.append(
             f"{source}crop=1200:472:40:84,scale=744:292:flags=lanczos,pad=840:296:96:2:0x0d1725,"
-            f"drawtext=fontfile={font}:text={angle}°:fontcolor=white:fontsize=30:x=(96-tw)/2:y=(h-th)/2[r{index}]"
+            f"drawtext=fontfile={font}:text={angle:g}°:fontcolor=white:fontsize={size}:x=(96-tw)/2:y=(h-th)/2[r{index}]"
         )
-    if tuple(angles) == STALL_ANGLES:
+    if len(angles) == 9:
         graph.append("[head]pad=2520:82:840:0:0x0d1725[top]")
         for row in range(3):
             tiles = "".join(f"[r{3 * row + col}]" for col in range(3))
@@ -237,7 +248,7 @@ def comparison_movie(root, angles=ANGLES):
             "3",
             "-movflags",
             "+faststart",
-            str(root / "comparison.mp4"),
+            str(root / filename),
         ],
         check=True,
     )
