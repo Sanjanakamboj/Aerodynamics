@@ -43,4 +43,6 @@ python -m examples.reproduce
 
 The [reproduction script](examples/reproduce.py) rebuilds all seven studies in a temporary directory. It verifies that all 71 output files are present and non-empty, then compares selected columns across 25,084 rows in seven [saved tables](results/). Labels must match exactly, and numeric values use relative and absolute tolerances of 1e−6 and 1e−8. Timings and image pixels can vary between machines.
 
+The [Joukowski checks](VERIFICATION.md#roundoff-near-the-cusp) also reconstruct pressure errors from all 10,080 panel records in each run, including the points nearest the cusp.
+
 Open the [notebook](Thin%20Airfoil%20Theory.ipynb) with `jupyter notebook "Thin Airfoil Theory.ipynb"` to work through the first study. Each report includes the command to regenerate its tables and figures in place. The [wind-tunnel inputs](data/wind_tunnel/) and [XFOIL reference](data/xfoil/reference.csv) are included. XFOIL 6.99 is required only when regenerating the reference.

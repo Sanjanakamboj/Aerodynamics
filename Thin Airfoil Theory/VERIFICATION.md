@@ -41,6 +41,14 @@ Each midpoint was compared with the exact pressure at the same x/c on the same f
 
 For error $E$, the observed order is $\log_2(E_N/E_{2N})$. On the final doubling, uniform θ gives observed orders of 2.00 (circulation lift) and 1.00 (pressure lift). [Median time](results/verification/timing.csv) for setup and one solve rose from 13.1 to 57.7 ms locally over three runs per mesh, excluding geometry generation and condition estimation.
 
+## Roundoff near the cusp
+
+For the 320-panel uniform-angle case, the full-surface root mean square pressure coefficient errors were 0.00922480824 (macOS) and 0.00922482289 (Linux). On the 1,280-panel cosine grid, the matrix condition number reached 8.86 × 10¹⁰. The last few panels can dominate the full-surface error.
+
+For all 24 meshes, the [reproduction script](examples/reproduce.py) compares circulation lift, pressure lift, quarter-chord moment and the panel-length-weighted mean absolute pressure coefficient error up to 97% chord (`cp_int_l1`) across machines. On the square-root θ and uniform x grids, it also compares the full-surface root mean square error across machines. The uniform θ and cosine x grids cluster panels at the cusp and amplify roundoff there.
+
+For both the stored and regenerated tables, the script independently recomputes the full-surface root mean square and maximum absolute errors, along with the interior root mean square and mean absolute errors, from all 10,080 panel records. Each summary must match its own profiles to a relative tolerance of 1e−12 or an absolute tolerance of 1e−14. The [profiles](results/verification/joukowski_profiles.csv) include both sides of the cusp.
+
 ## Other checks
 
 - [Cylinder](results/verification/cylinder.csv) at 7°. Circulation was prescribed on a periodic surface. At 641 panels and $\Gamma/(U_\infty D)=0.5$, pressure gives −0.99784 compared with an exact lift coefficient of −1.

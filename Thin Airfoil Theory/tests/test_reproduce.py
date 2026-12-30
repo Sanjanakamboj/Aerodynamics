@@ -3,7 +3,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from examples.reproduce import compare_csv, compare_inventory
+from examples.reproduce import (
+    check_joukowski,
+    compare_csv,
+    compare_inventory,
+    compare_joukowski,
+)
 from examples.te_diagnostic import _upper_cp_98
 
 
@@ -117,3 +122,131 @@ def test_compare_inventory_rejects_missing_extra_and_empty(tmp_path: Path) -> No
     _write(act_root / "results/extra.png", "png")
     with pytest.raises(ValueError, match="inventory mismatch"):
         compare_inventory(exp_root, act_root)
+
+
+def _write_joukowski_pair(
+    folder: Path,
+    *,
+    summary_rows: list[str] | None = None,
+    profile_rows: list[str] | None = None,
+) -> Path:
+    s_lines = [
+        "spacing,n,cl_circ,cl_cp,cm_c4,cp_rms,cp_int_rms,cp_int_l1,cp_max",
+        *(
+            ["uniform-x,2,0.5,0.5,-0.1,0.2,0.1,0.1,0.4"]
+            if summary_rows is None
+            else summary_rows
+        ),
+    ]
+    p_lines = [
+        "spacing,n,panel,x,y,length,cp_num,cp_exact",
+        *(
+            [
+                "uniform-x,2,0,0.5,0.1,0.8,1.1,1.0",
+                "uniform-x,2,1,0.99,0.01,0.2,0.4,0.0",
+            ]
+            if profile_rows is None
+            else profile_rows
+        ),
+    ]
+    _write(folder / "joukowski.csv", "\n".join(s_lines) + "\n")
+    _write(folder / "joukowski_profiles.csv", "\n".join(p_lines) + "\n")
+    return folder
+
+
+def test_check_joukowski_valid(tmp_path: Path) -> None:
+    check_joukowski(_write_joukowski_pair(tmp_path))
+
+
+def test_check_joukowski_rejects_cusp_change_with_unchanged_interior(
+    tmp_path: Path,
+) -> None:
+    folder = _write_joukowski_pair(
+        tmp_path,
+        profile_rows=[
+            "uniform-x,2,0,0.5,0.1,0.8,1.1,1.0",
+            "uniform-x,2,1,0.99,0.01,0.2,0.5,0.0",
+        ],
+    )
+    with pytest.raises(ValueError, match="cp_rms"):
+        check_joukowski(folder)
+
+
+@pytest.mark.parametrize(
+    ("summary_row", "field"),
+    [
+        ("uniform-x,2,0.5,0.5,-0.1,0.21,0.1,0.1,0.4", "cp_rms"),
+        ("uniform-x,2,0.5,0.5,-0.1,0.2,0.11,0.1,0.4", "cp_int_rms"),
+        ("uniform-x,2,0.5,0.5,-0.1,0.2,0.1,0.11,0.4", "cp_int_l1"),
+        ("uniform-x,2,0.5,0.5,-0.1,0.2,0.1,0.1,0.41", "cp_max"),
+    ],
+)
+def test_check_joukowski_rejects_wrong_summary(
+    tmp_path: Path, summary_row: str, field: str
+) -> None:
+    folder = _write_joukowski_pair(tmp_path, summary_rows=[summary_row])
+    with pytest.raises(ValueError, match=field):
+        check_joukowski(folder)
+
+
+@pytest.mark.parametrize(
+    ("summary_rows", "profile_rows"),
+    [
+        ([], []),
+        (None, ["uniform-x,2,0,0.5,0.1,0.8,1.1,1.0"]),
+        (
+            None,
+            [
+                "uniform-x,2,0,0.5,0.1,0.8,1.1,1.0",
+                "uniform-x,2,1,0.99,0.01,0.2,0.4,0.0",
+                "uniform-x,2,2,0.99,0.01,0.2,0.4,0.0",
+            ],
+        ),
+        (
+            None,
+            [
+                "uniform-x,2,0,0.5,0.1,0.8,1.1,1.0",
+                "uniform-x,2,2,0.99,0.01,0.2,0.4,0.0",
+            ],
+        ),
+        (
+            None,
+            [
+                "uniform-x,2,0,0.5,0.1,0.8,nan,1.0",
+                "uniform-x,2,1,0.99,0.01,0.2,0.4,0.0",
+            ],
+        ),
+        (
+            None,
+            [
+                "uniform-x,2,0,0.5,0.1,0.0,1.1,1.0",
+                "uniform-x,2,1,0.99,0.01,0.2,0.4,0.0",
+            ],
+        ),
+        (None, ["uniform-x,2,0,0.5,0.1,0.8"]),
+    ],
+)
+def test_check_joukowski_rejects_malformed_or_short_inputs(
+    tmp_path: Path,
+    summary_rows: list[str] | None,
+    profile_rows: list[str] | None,
+) -> None:
+    folder = _write_joukowski_pair(
+        tmp_path, summary_rows=summary_rows, profile_rows=profile_rows
+    )
+    with pytest.raises(ValueError):
+        check_joukowski(folder)
+
+
+def test_cross_platform_full_rms_for_uniform_x(tmp_path: Path) -> None:
+    saved = _write_joukowski_pair(tmp_path / "saved")
+    changed = _write_joukowski_pair(
+        tmp_path / "changed",
+        summary_rows=["uniform-x,2,0.5,0.5,-0.1,0.1,0.1,0.1,0.1"],
+        profile_rows=[
+            "uniform-x,2,0,0.5,0.1,0.8,1.1,1.0",
+            "uniform-x,2,1,0.99,0.01,0.2,0.1,0.0",
+        ],
+    )
+    with pytest.raises(ValueError, match="cp_rms expected"):
+        compare_joukowski(saved, changed)

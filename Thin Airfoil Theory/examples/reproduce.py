@@ -34,7 +34,9 @@ CORE_CSVS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     ),
     "verification/joukowski.csv": (
         ("spacing", "n"),
-        ("cl_circ", "cm_c4", "cp_rms"),
+        # The cusp magnifies roundoff. Compare interior pressure across platforms
+        # and reconstruct both pressure norms from each full profile below.
+        ("cl_circ", "cl_cp", "cm_c4", "cp_int_l1"),
     ),
     "validity/cases.csv": (
         ("section", "edge", "status"),
@@ -155,6 +157,112 @@ def compare_csv(
         return count
 
 
+def check_joukowski(folder: Path) -> dict[tuple[str, int], float]:
+    """Reconstruct full and interior pressure errors from each run's panels."""
+    summary_path = folder / "joukowski.csv"
+    profiles_path = folder / "joukowski_profiles.csv"
+    req_summary = {"spacing", "n", "cp_rms", "cp_int_rms", "cp_int_l1", "cp_max"}
+    req_profiles = {"spacing", "n", "panel", "x", "length", "cp_num", "cp_exact"}
+
+    with (
+        summary_path.open(encoding="utf-8", newline="") as sf,
+        profiles_path.open(encoding="utf-8", newline="") as pf,
+    ):
+        s_reader = csv.DictReader(sf)
+        p_reader = csv.DictReader(pf)
+        if not s_reader.fieldnames or not req_summary.issubset(s_reader.fieldnames):
+            raise ValueError(f"{summary_path}: missing required columns")
+        if not p_reader.fieldnames or not req_profiles.issubset(p_reader.fieldnames):
+            raise ValueError(f"{profiles_path}: missing required columns")
+
+        full_rms = {}
+        for srow in s_reader:
+            if None in srow or None in srow.values() or not srow["spacing"]:
+                raise ValueError(f"{summary_path}: malformed row {s_reader.line_num}")
+            spacing, n = srow["spacing"], int(srow["n"])
+            case = f"{summary_path} {spacing}/n={n}"
+            if n <= 0:
+                raise ValueError(f"{case}: n must be positive")
+
+            full_sq = full_len = int_sq = int_len = int_abs = max_err = 0.0
+            for expected_panel in range(n):
+                prow = next(p_reader, None)
+                if prow is None:
+                    raise ValueError(
+                        f"{case}: truncated profiles at panel {expected_panel}/{n}"
+                    )
+                if None in prow or None in prow.values():
+                    raise ValueError(
+                        f"{case}: malformed profile at panel {expected_panel}"
+                    )
+                if (prow["spacing"], prow["n"], prow["panel"]) != (
+                    spacing,
+                    str(n),
+                    str(expected_panel),
+                ):
+                    raise ValueError(f"{case}: expected panel {expected_panel}")
+                x, length, cp_num, cp_exact = (
+                    _parse_finite(prow[k], str(profiles_path), p_reader.line_num, k)
+                    for k in ("x", "length", "cp_num", "cp_exact")
+                )
+                if length <= 0.0:
+                    raise ValueError(
+                        f"{case}: nonpositive length at panel {expected_panel}"
+                    )
+                err = abs(cp_num - cp_exact)
+                w_sq = length * err * err
+                full_sq += w_sq
+                full_len += length
+                max_err = max(max_err, err)
+                if x <= 0.97:
+                    int_abs += length * err
+                    int_sq += w_sq
+                    int_len += length
+
+            if int_len <= 0.0:
+                raise ValueError(f"{case}: no interior panels with x<=0.97")
+
+            checks = {
+                "cp_rms": math.sqrt(full_sq / full_len),
+                "cp_int_rms": math.sqrt(int_sq / int_len),
+                "cp_int_l1": int_abs / int_len,
+                "cp_max": max_err,
+            }
+            for field, computed in checks.items():
+                recorded = _parse_finite(
+                    srow[field], str(summary_path), s_reader.line_num, field
+                )
+                if not math.isclose(computed, recorded, rel_tol=1e-12, abs_tol=1e-14):
+                    raise ValueError(
+                        f"{case}: {field} mismatch "
+                        f"(computed={computed:.16g}, recorded={recorded:.16g})"
+                    )
+            key = spacing, n
+            if key in full_rms:
+                raise ValueError(f"{case}: duplicate case")
+            full_rms[key] = checks["cp_rms"]
+
+        if not full_rms:
+            raise ValueError(f"{summary_path}: empty summary")
+        if next(p_reader, None) is not None:
+            raise ValueError(f"{profiles_path}: extra trailing profile rows")
+        return full_rms
+
+
+def compare_joukowski(saved: Path, rebuilt: Path) -> None:
+    expected = check_joukowski(saved)
+    actual = check_joukowski(rebuilt)
+    if expected.keys() != actual.keys():
+        raise ValueError("Joukowski mesh cases differ")
+    # Only these two families cluster panels quadratically at the cusp.
+    for (spacing, n), value in expected.items():
+        if spacing in ("uniform-theta", "cosine-x"):
+            continue
+        got = actual[spacing, n]
+        if not math.isclose(value, got, rel_tol=1e-6, abs_tol=1e-8):
+            raise ValueError(f"{spacing}/n={n}: cp_rms expected {value}, got {got}")
+
+
 def rebuild_all(root: Path) -> None:
     te_diagnostic.run_diagnostic(root)
     for module, folder in PHASES:
@@ -167,6 +275,10 @@ def reproduce(study_root: Path = Path(".")) -> None:
         tmp_root = Path(tmp_dir)
         rebuild_all(tmp_root)
         artifacts = compare_inventory(study_root, tmp_root)
+        compare_joukowski(
+            study_root / "results" / "verification",
+            tmp_root / "results" / "verification",
+        )
         total_rows = 0
         for rel_path, (exact_cols, numeric_cols) in CORE_CSVS.items():
             total_rows += compare_csv(
