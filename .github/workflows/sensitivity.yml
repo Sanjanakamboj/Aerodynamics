@@ -1,0 +1,121 @@
+name: RC 596 time sensitivity
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/sensitivity.yml'
+      - 'Airfoil Design & Analysis/sensitivity/**'
+      - 'Airfoil Design & Analysis/tests/test_sensitivity*.py'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: 'Airfoil Design & Analysis'
+
+env:
+  MPLBACKEND: Agg
+  OPENBLAS_NUM_THREADS: '1'
+  OMP_NUM_THREADS: '2'
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - name: Check the archived grid and sampling windows
+        run: |
+          python -m pip install -r requirements-optimization.txt
+          python -m pytest -q tests/test_sensitivity*.py
+
+  simulate:
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        rate: [100, 75, 50]
+        angle: [11.75, 12, 12.25, 12.5, 12.75, 13]
+    env:
+      RATE: ${{ matrix.rate }}
+      ANGLE: ${{ matrix.angle }}
+      CASE: r${{ matrix.rate }}-a${{ matrix.angle }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - name: Install FFmpeg and verified SU2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install -r requirements-optimization.txt
+          url=https://github.com/su2code/SU2/releases/download/v8.6.0/SU2_v8.6.0_linux64-omp.zip
+          curl -fsSL --retry 3 "$url" -o su2.zip
+          echo 'b306dcb7e76caec54e376542916aae14a32abd6c2f6fa8b871ec10ffe80b41ac  su2.zip' | sha256sum -c -
+          unzip -q su2.zip bin/SU2_CFD
+          chmod +x bin/SU2_CFD
+      - name: Run the fixed-grid transition case and verify all sampled frames
+        run: |
+          # The 1,800 raw fields require about 9.5 GB before postprocessing.
+          free=$(df -B1 --output=avail . | tail -1)
+          if (( free < 10500000000 )); then
+            echo "Insufficient space for SU2 fields ($free bytes free)" >&2
+            exit 1
+          fi
+          SU2_CFD="$PWD/bin/SU2_CFD" python -u -m sensitivity --angle "$ANGLE" --rate "$RATE"
+          frames=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "study/$CASE/wake.mp4")
+          test "$frames" = 1200
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.CASE }}
+          path: 'Airfoil Design & Analysis/study/${{ env.CASE }}/'
+          if-no-files-found: error
+          retention-days: 30
+
+  summarize:
+    needs: simulate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: 'Airfoil Design & Analysis/requirements-optimization.txt'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: 'r*-a*'
+          path: 'Airfoil Design & Analysis/study'
+          merge-multiple: false
+      - name: Compare lift and shedding across time steps and sampling windows
+        run: |
+          python -m pip install -r requirements-optimization.txt
+          python -m sensitivity --summary
+          cat study/report/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sensitivity-report
+          path: 'Airfoil Design & Analysis/study/report/'
+          if-no-files-found: error
+          retention-days: 30
