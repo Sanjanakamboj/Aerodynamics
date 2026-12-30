@@ -118,6 +118,7 @@ def test_comparison_requires_all_verified_sections(tmp_path, angles):
             (directory / name).write_bytes(b"fixture")
         metrics = {
             "angle": angle,
+            "model": "sst",
             "reynolds": RE,
             "dt": DT,
             "steps": STEPS,
@@ -134,6 +135,8 @@ def test_comparison_requires_all_verified_sections(tmp_path, angles):
             "diagnosis": "Inconclusive",
         }
         (directory / "metrics.json").write_text(json.dumps(metrics))
+    with pytest.raises(ValueError, match="Inconsistent"):
+        summary(tmp_path, angles, model="lm")
     summary(tmp_path, angles)
     assert list(pd.read_csv(tmp_path / "comparison.csv").angle) == list(angles)
     report = (tmp_path / "summary.md").read_text()
@@ -222,17 +225,21 @@ def test_separate_lift_turnover_and_wake_onset():
     "token,tag",
     [("13.00", "13"), ("13.25", "13.25"), ("16.50", "16.5"), ("16.75", "16.75")],
 )
-def test_quarter_cli_paths(tmp_path, monkeypatch, token, tag):
+@pytest.mark.parametrize("choice", ["sst", "lm"])
+def test_quarter_cli_paths(tmp_path, monkeypatch, token, tag, choice):
     from unsteady import __main__ as cli
 
-    def fake_solve(folder, angle, *, grid):
+    def fake_solve(folder, angle, *, grid, model):
+        assert model == choice
         assert folder.name == f"a{tag}"
         assert angle == float(token)
         return {}
 
     calls = []
     monkeypatch.setattr(cli, "solve", fake_solve)
-    monkeypatch.setattr(cli, "postprocess", lambda *args: calls.append(args))
+    monkeypatch.setattr(
+        cli, "postprocess", lambda *args, model: calls.append((args[1], model))
+    )
     monkeypatch.setattr(
         "sys.argv",
         [
@@ -241,12 +248,14 @@ def test_quarter_cli_paths(tmp_path, monkeypatch, token, tag):
             str(tmp_path),
             "--sweep",
             "quarter",
+            "--model",
+            choice,
             "--angle",
             token,
         ],
     )
     cli.main()
-    assert calls[0][1] == tmp_path / f"a{tag}"
+    assert calls == [(tmp_path / f"a{tag}", choice)]
 
 
 def test_quarter_summary_keeps_windows_separate():
@@ -282,3 +291,23 @@ def test_quarter_summary_keeps_windows_separate():
         onset_report(rows[:1] + rows)
     rows[4]["diagnosis"] = UNRELIABLE
     assert "withheld" in onset_report(rows)[0]
+
+
+def test_transition_sweep_preserves_physical_setup():
+    def options(model):
+        return dict(
+            line.split("= ", 1)
+            for line in build_config(16.75, model=model).splitlines()
+        )
+
+    sst = options("sst")
+    lm = options("lm")
+    assert "KIND_TRANS_MODEL" not in sst
+    assert lm.pop("KIND_TRANS_MODEL") == "LM"
+    assert lm.pop("LM_OPTIONS") == "MENTER_LANGTRY"
+    assert "INTERMITTENCY_EFF" in lm["VOLUME_OUTPUT"]
+    for key in ("VOLUME_OUTPUT", "CONV_STARTITER", "INNER_ITER"):
+        del sst[key], lm[key]
+    assert lm == sst
+    with pytest.raises(ValueError):
+        build_config(13, model="bad")

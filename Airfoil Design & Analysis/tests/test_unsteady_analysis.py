@@ -119,3 +119,20 @@ def test_rejects_bad_time_grid():
         analyze(history, wake.iloc[80:])
     with pytest.raises(ValueError, match="Mismatched"):
         analyze(history, wake.assign(time=wake.time + 0.01))
+
+
+def test_transition_residuals_are_separate_from_flow(tmp_path):
+    path = history_file(tmp_path, [(0, 0), (0, 1), (1, 0), (1, 1)])
+    with pytest.raises(ValueError, match="Missing"):
+        parse_history(path, 0.02, 2, model="lm")
+    rows = pd.read_csv(path, skipinitialspace=True)
+    rows.columns = rows.columns.str.strip()
+    rows["rms[LM_1]"] = [-1, -3, -2, -3]
+    rows["rms[LM_2]"] = [2, -1, 1, -2]
+    rows.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="Unexpected"):
+        parse_history(path, 0.02, 2)
+    hist = parse_history(path, 0.02, 2, model="lm")
+    assert list(hist.max_log_rms_flow) == [-6, -6]
+    assert list(hist.lm_1_log_drop) == [2, 1]
+    assert list(hist.lm_2_log_drop) == [3, 3]
