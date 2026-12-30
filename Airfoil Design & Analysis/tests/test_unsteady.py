@@ -3,12 +3,21 @@
 import numpy as np
 import pytest
 
-from unsteady import ANGLES, DT, RE, START, STEPS, STRIDE
+from unsteady import (
+    ANGLES,
+    DT,
+    RE,
+    STALL_ANGLES,
+    START,
+    STEPS,
+    STRIDE,
+    SUPPORTED_ANGLES,
+)
 from unsteady.fields import _geometry, _parts, _weights, sample, vorticity
 from unsteady.solver import build_config, copy_mesh, prepare_mesh, rotation, section
 
 
-@pytest.mark.parametrize("angle", ANGLES)
+@pytest.mark.parametrize("angle", SUPPORTED_ANGLES)
 def test_unsteady_config(angle):
     lines = build_config(angle).splitlines()
     cfg = dict(line.split("= ", 1) for line in lines)
@@ -92,7 +101,8 @@ def test_wake_mesh(tmp_path):
     assert stats["triangles"] > 30000 and stats["quads"] > 5000
 
 
-def test_comparison_requires_all_five_verified_sections(tmp_path):
+@pytest.mark.parametrize("angles", [ANGLES, STALL_ANGLES])
+def test_comparison_requires_all_verified_sections(tmp_path, angles):
     import json
 
     import pandas as pd
@@ -100,7 +110,7 @@ def test_comparison_requires_all_five_verified_sections(tmp_path):
     from cfd import digest
     from unsteady.__main__ import summary
 
-    for angle in ANGLES:
+    for angle in angles:
         directory = tmp_path / f"a{angle}"
         directory.mkdir()
         for name in ("RC596.dat", "mesh.su2", "wake.mp4"):
@@ -123,8 +133,61 @@ def test_comparison_requires_all_five_verified_sections(tmp_path):
             "diagnosis": "Inconclusive",
         }
         (directory / "metrics.json").write_text(json.dumps(metrics))
-    summary(tmp_path)
-    assert list(pd.read_csv(tmp_path / "comparison.csv").angle) == list(ANGLES)
-    (tmp_path / "a8" / "mesh.su2").write_bytes(b"changed")
+    summary(tmp_path, angles)
+    assert list(pd.read_csv(tmp_path / "comparison.csv").angle) == list(angles)
+    report = (tmp_path / "summary.md").read_text()
+    assert ("stall angle unresolved" in report) == (angles == STALL_ANGLES)
+    (tmp_path / f"a{angles[1]}" / "mesh.su2").write_bytes(b"changed")
     with pytest.raises(ValueError, match="Inconsistent"):
-        summary(tmp_path)
+        summary(tmp_path, angles)
+
+
+def test_sweep_plan(monkeypatch, capsys):
+    import json
+
+    from unsteady.__main__ import main
+
+    for args, expected in [
+        ([], [4, 8, 12, 16, 20]),
+        (["--sweep", "stall"], list(range(12, 21))),
+    ]:
+        monkeypatch.setattr("sys.argv", ["unsteady", "--plan", *args])
+        main()
+        assert json.loads(capsys.readouterr().out) == expected
+
+    for args in [
+        ["--angle", "13"],
+        ["--sweep", "stall", "--angle", "8"],
+        ["--sweep", "other", "--plan"],
+    ]:
+        monkeypatch.setattr("sys.argv", ["unsteady", *args])
+        with pytest.raises(SystemExit, match="2"):
+            main()
+
+
+def test_separate_lift_turnover_and_wake_onset():
+    from unsteady.analysis import UNRELIABLE, onset_report
+
+    rows = [
+        {
+            "angle": a,
+            "cl_mean": 1.4 - 0.03 * abs(a - 14),
+            "dominant_st": 0.5 if a >= 18 else None,
+            "diagnosis": "ok",
+        }
+        for a in STALL_ANGLES
+    ]
+    lift, wake = onset_report(rows)
+    assert "14°" in lift and "falls to" in lift and "15°" in lift
+    assert "first shared persistent peak occurs at 18°" in wake and "17°" in wake
+    rows[0]["dominant_st"] = 0.33
+    rows[0]["cl_mean"] = 1.6
+    lift, wake = onset_report(rows)
+    assert "unresolved" in lift and "already present" in wake
+    with pytest.raises(ValueError):
+        onset_report(rows[1:])
+    rows[4]["diagnosis"] = UNRELIABLE
+    assert "withheld" in onset_report(rows)[0]
+    rows[5]["cl_mean"] = np.nan
+    with pytest.raises(ValueError):
+        onset_report(rows)

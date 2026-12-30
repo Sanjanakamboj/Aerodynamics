@@ -9,6 +9,8 @@ from matplotlib.animation import FFMpegWriter
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
+from . import ANGLES, STALL_ANGLES
+
 PAPER = "#0d1725"
 INK = "#f1f6fc"
 MUTED = "#adc1d4"
@@ -177,11 +179,9 @@ def render(out: Path, angle: int, x, y, omega, times, body, history) -> None:
                     fig.savefig(out / "preview.png", dpi=100)
 
 
-def comparison_movie(root):
-    """Stack the five time-aligned vorticity panels using a common scale and clock."""
+def comparison_movie(root, angles=ANGLES):
+    """Arrange time-aligned vorticity panels with one shared scale and clock."""
     import subprocess
-
-    from . import ANGLES
 
     # The crops follow the 1280 x 720 layout in render(). Use only one copy
     # of its legend and clock, and leave force plots in the detailed movies.
@@ -197,19 +197,31 @@ def comparison_movie(root):
         ),
         "[title][clock]hstack[head]",
     ]
-    for index, angle in enumerate(ANGLES):
-        cmd.extend(["-i", str(root / f"a{angle}" / "wake.mp4")])
+    for index, angle in enumerate(angles):
+        cmd.extend(["-threads", "1", "-i", str(root / f"a{angle}" / "wake.mp4")])
         source = f"[{index}:v]" if index else "[frame0]"
         graph.append(
             f"{source}crop=1200:472:40:84,scale=744:292:flags=lanczos,pad=840:296:96:2:0x0d1725,"
             f"drawtext=fontfile={font}:text={angle}°:fontcolor=white:fontsize=30:x=(96-tw)/2:y=(h-th)/2[r{index}]"
         )
-    graph.append(
-        "[head][r0][r1][r2][r3][r4]vstack=inputs=6:shortest=1,format=yuv420p[out]"
-    )
+    if tuple(angles) == STALL_ANGLES:
+        graph.append("[head]pad=2520:82:840:0:0x0d1725[top]")
+        for row in range(3):
+            tiles = "".join(f"[r{3 * row + col}]" for col in range(3))
+            graph.append(f"{tiles}hstack=inputs=3:shortest=1[row{row}]")
+        graph.append(
+            "[top][row0][row1][row2]vstack=inputs=4:shortest=1,format=yuv420p[out]"
+        )
+    else:
+        tiles = "".join(f"[r{i}]" for i in range(len(angles)))
+        graph.append(
+            f"[head]{tiles}vstack=inputs={len(angles) + 1}:shortest=1,format=yuv420p[out]"
+        )
     subprocess.run(
         [
             *cmd,
+            "-filter_complex_threads",
+            "2",
             "-filter_complex",
             ";".join(graph),
             "-map",

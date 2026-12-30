@@ -10,8 +10,8 @@ import pandas as pd
 
 from cfd import digest
 
-from . import ANGLES, DT, RE, START, STEPS, STRIDE
-from .analysis import analyze, parse_history
+from . import ANGLES, DT, RE, STALL_ANGLES, START, STEPS, STRIDE, SWEEPS
+from .analysis import UNRELIABLE, analyze, onset_report, parse_history
 from .fields import sample
 from .render import comparison_movie, render
 from .solver import prepare_mesh, section, solve
@@ -47,7 +47,7 @@ def postprocess(
     # inner-iteration limit as an unsteady wake.
     if metrics["max_log_rms_flow"] > -5 or metrics["fraction_meeting_target"] < 0.90:
         metrics["dominant_st"] = None
-        metrics["diagnosis"] = "Inconclusive inner convergence"
+        metrics["diagnosis"] = UNRELIABLE
     if metrics["cd_mean"] <= 0:
         raise ValueError("Nonpositive late mean drag")
     for name in ("case.cfg", "RC596.dat", "run.log", "history.csv", "mesh.su2"):
@@ -62,9 +62,9 @@ def postprocess(
     render(out, angle, x, y, omega, times, section(angle), history)
 
 
-def summary(root):
+def summary(root, angles=ANGLES):
     records = []
-    for a in ANGLES:
+    for a in angles:
         folder = root / f"a{a}"
         data = json.loads((folder / "metrics.json").read_text())
         if (
@@ -104,6 +104,8 @@ def summary(root):
         lines.append(
             f"| {r['angle']}° | {r['cl_mean']:.5f} | {r['cd_mean']:.5f} | {r['cl_std']:.5f} | {r['fraction_meeting_target']:.1%} | {label} | {r['diagnosis']} |"
         )
+    if angles == STALL_ANGLES:
+        lines.extend(["", *onset_report(records)])
     lines.extend(
         [
             "",
@@ -128,18 +130,33 @@ def summary(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("unsteady_results"))
+    parser.add_argument(
+        "--sweep",
+        choices=SWEEPS,
+        default="overview",
+        help="Choose the five-angle overview or the stall sweep from 12° to 20° in 1° steps",
+    )
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--angle", type=int, choices=ANGLES)
+    group.add_argument(
+        "--plan", action="store_true", help="Print the selected angles as JSON"
+    )
+    group.add_argument("--angle", type=int)
     group.add_argument("--summary", action="store_true")
     group.add_argument("--prepare", action="store_true")
     args = parser.parse_args()
+    angles = SWEEPS[args.sweep]
+    if args.plan:
+        print(json.dumps(angles))
+        return
     if args.prepare:
         prepare_mesh(args.out / "grid")
         return
     if args.summary:
-        summary(args.out)
-        comparison_movie(args.out)
+        summary(args.out, angles)
+        comparison_movie(args.out, angles)
         return
+    if args.angle not in angles:
+        parser.error(f"--angle must be one of {angles} for --sweep {args.sweep}")
     raw = args.out / "raw" / f"a{args.angle}"
     stats = solve(raw, args.angle, grid=args.out / "grid")
     postprocess(raw, args.out / f"a{args.angle}", args.angle, stats)

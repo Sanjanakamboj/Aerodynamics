@@ -4,6 +4,9 @@ import numpy as np
 import pandas as pd
 from scipy.signal import detrend
 
+from . import STALL_ANGLES
+
+UNRELIABLE = "Inconclusive inner convergence"
 FLOW = ["rms[P]", "rms[U]", "rms[V]"]
 
 
@@ -136,3 +139,52 @@ def analyze(history, wake):
             metrics["dominant_st"] = metrics["cl_peak_st"]
             metrics["diagnosis"] = "Persistent peak in lift and both wake probes"
     return metrics, pd.concat(spectra, ignore_index=True)
+
+
+def onset_report(records):
+    """Report discrete observations only for a complete, reliable fine sweep."""
+    if tuple(r["angle"] for r in records) != STALL_ANGLES:
+        raise ValueError("Expected the full 12° to 20° sweep in order")
+    for row in records:
+        st = row["dominant_st"]
+        if not np.isfinite(row["cl_mean"]) or (
+            st is not None and (not np.isfinite(st) or st <= 0)
+        ):
+            raise ValueError("Invalid lift or Strouhal number")
+    bad = [f"{r['angle']}°" for r in records if r["diagnosis"] == UNRELIABLE]
+    if bad:
+        return [
+            f"- Onset estimates withheld due to poor inner convergence at {', '.join(bad)}."
+        ]
+
+    peak = max(r["cl_mean"] for r in records)
+    maxima = [i for i, r in enumerate(records) if r["cl_mean"] == peak]
+    where = ", ".join(f"{STALL_ANGLES[i]}°" for i in maxima)
+    lift = f"- The highest sampled mean CL is {peak:.5f} at {where}."
+    i = maxima[0]
+    if len(maxima) == 1 and 0 < i < len(records) - 1:
+        following = records[i + 1]
+        lift += (
+            f" It falls to {following['cl_mean']:.5f} at {following['angle']}°."
+            " Independent fixed-angle runs only locate the turnover to the sampling resolution."
+        )
+    else:
+        lift += " A tied or endpoint maximum leaves the stall angle unresolved."
+
+    first = next(
+        (i for i, r in enumerate(records) if r["dominant_st"] is not None), None
+    )
+    if first is None:
+        wake = (
+            "- No persistent peak is shared by lift and both wake probes in this sweep."
+        )
+    elif first == 0:
+        wake = "- A shared peak is already present at 12°. Its onset could be earlier."
+    else:
+        row = records[first]
+        wake = (
+            f"- The first shared persistent peak occurs at {row['angle']}° "
+            f"(St = {row['dominant_st']:.4f}). The preceding case at {records[first - 1]['angle']}° "
+            "does not meet that criterion."
+        )
+    return [lift, wake]
