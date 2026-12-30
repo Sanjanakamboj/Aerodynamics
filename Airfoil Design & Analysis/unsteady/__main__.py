@@ -24,25 +24,43 @@ from . import (
     SWEEPS,
 )
 from .analysis import UNRELIABLE, analyze, onset_report, parse_history
+from .comparison import compare_quarter
 from .fields import sample
 from .render import comparison_movie, render
 from .solver import prepare_mesh, section, solve
+from .transition import validate_lm
 
 
 def postprocess(
-    folder, out, angle, stats, steps=STEPS, start=START, dt=DT, stride=STRIDE
+    folder,
+    out,
+    angle,
+    stats,
+    steps=STEPS,
+    start=START,
+    dt=DT,
+    stride=STRIDE,
+    *,
+    model="sst",
 ):
     out.mkdir(parents=True, exist_ok=False)
-    history = parse_history(folder / "history.csv", dt, steps)
+    history = parse_history(folder / "history.csv", dt, steps, model=model)
     late = history.iloc[start:]
     indices = np.arange(start, steps, stride)
     times = history.time.to_numpy()[indices]
+    extras = {}
+    if model == "lm":
+        extras = validate_lm(folder, out, indices, late)
+        for k in (1, 2):
+            extras[f"lm_{k}_median_log_drop"] = float(late[f"lm_{k}_log_drop"].median())
     x, y, omega, probes = sample(folder, indices, angle, out)
     wake = pd.DataFrame({"time": times, "near": probes[:, 0], "far": probes[:, 1]})
     metrics, spectrum = analyze(late, wake)
     residuals = late.max_log_rms_flow
     metrics.update(
         angle=angle,
+        model=model,
+        **extras,
         reynolds=RE,
         dt=dt,
         steps=steps,
@@ -71,16 +89,30 @@ def postprocess(
     (out / "metrics.json").write_text(
         json.dumps(metrics, allow_nan=False, indent=2) + "\n"
     )
-    render(out, angle, x, y, omega, times, section(angle), history)
+    render(out, angle, x, y, omega, times, section(angle), history, model=model)
 
 
-def summary(root, angles=ANGLES):
+def summary(root, angles=ANGLES, *, model="sst"):
     records = []
     for a in angles:
         folder = root / f"a{a}"
         data = json.loads((folder / "metrics.json").read_text())
+        # The original SST artifacts predate the model column.
+        if (
+            "model" not in data
+            and "KIND_TRANS_MODEL" not in (folder / "case.cfg").read_text()
+        ):
+            data["model"] = "sst"
         if (
             data["angle"] != a
+            or data.get("model") != model
+            or (
+                model == "lm"
+                and (
+                    data.get("lm_snapshots") != 3
+                    or len(list(folder.glob("transition_*.npz"))) != 3
+                )
+            )
             or data["reynolds"] != RE
             or data["dt"] != DT
             or data["steps"] != STEPS
@@ -98,11 +130,16 @@ def summary(root, angles=ANGLES):
     if len({r["mesh_sha256"] for r in records}) != 1:
         raise ValueError("Different meshes across angles")
     pd.DataFrame(records).to_csv(root / "comparison.csv", index=False)
+    label = (
+        "SST with Langtry–Menter transition (2009)"
+        if model == "lm"
+        else "fully turbulent SST"
+    )
     lines = [
-        "# RC 596 at Re 200,000",
+        f"# RC 596 at Re 200,000 with {label}",
         "",
         (
-            f"Each video shows 2D SST URANS after the first {START * DT:g} chord travel times. "
+            f"Each video shows 2D URANS after the first {START * DT:g} chord travel times. "
             "The freestream points right. Warm colors indicate positive spanwise vorticity. "
             "Forces are synchronized with the velocity snapshots."
         ),
@@ -118,6 +155,20 @@ def summary(root, angles=ANGLES):
         )
     if angles in (STALL_ANGLES, QUARTER_ANGLES):
         lines.extend(["", *onset_report(records)])
+    if model == "lm":
+        lines.extend(
+            [
+                "",
+                (
+                    "Freestream turbulence intensity is 0.1% and the turbulent viscosity ratio is 10. "
+                    "The flow residual target covers pressure and velocity only. The two transition residuals "
+                    "are reported separately in forces.csv. Each case includes three snapshots of the transported "
+                    "intermittency, effective intermittency and transition Reynolds number."
+                ),
+            ]
+        )
+        if angles == QUARTER_ANGLES:
+            lines.extend(["", *compare_quarter(root, records)])
     lines.extend(
         [
             "",
@@ -128,7 +179,7 @@ def summary(root, angles=ANGLES):
             ),
             "",
             (
-                "These exploratory simulations use fully turbulent SST. They cannot establish transition, grid or time-step independence, "
+                "These exploratory fixed-angle runs cannot establish the true transition location, grid or time-step independence, "
                 "three-dimensional stall behavior or experimental accuracy. Each folder includes the mesh, settings, full solver history, "
                 "probes, spectra, three velocity snapshots and the movie."
             ),
@@ -152,6 +203,12 @@ def parse_angle(raw):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--model",
+        choices=("sst", "lm"),
+        default="sst",
+        help="Fully turbulent SST (sst) or SST with Langtry–Menter transition (lm)",
+    )
     parser.add_argument("--out", type=Path, default=Path("unsteady_results"))
     parser.add_argument(
         "--sweep",
@@ -175,14 +232,14 @@ def main():
         prepare_mesh(args.out / "grid")
         return
     if args.summary:
-        summary(args.out, angles)
-        comparison_movie(args.out, angles)
+        summary(args.out, angles, model=args.model)
+        comparison_movie(args.out, angles, model=args.model)
         return
     if args.angle not in angles:
         parser.error(f"--angle must be one of {angles} for --sweep {args.sweep}")
     raw = args.out / "raw" / f"a{args.angle}"
-    stats = solve(raw, args.angle, grid=args.out / "grid")
-    postprocess(raw, args.out / f"a{args.angle}", args.angle, stats)
+    stats = solve(raw, args.angle, grid=args.out / "grid", model=args.model)
+    postprocess(raw, args.out / f"a{args.angle}", args.angle, stats, model=args.model)
 
 
 if __name__ == "__main__":

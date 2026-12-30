@@ -5,18 +5,23 @@ import pandas as pd
 from scipy.signal import detrend
 
 from . import QUARTER_ANGLES, QUARTER_WINDOWS, STALL_ANGLES
+from .transition import LM_RESIDUALS
 
 UNRELIABLE = "Inconclusive inner convergence"
 FLOW = ["rms[P]", "rms[U]", "rms[V]"]
 
 
-def parse_history(csv_path, dt, steps):
+def parse_history(csv_path, dt, steps, *, model="sst"):
     """Return the last inner iterate of each completed physical time step."""
     if not np.isfinite(dt) or dt <= 0 or steps < 1 or int(steps) != steps:
         raise ValueError("Expected a positive time step and step count")
     rows = pd.read_csv(csv_path, skipinitialspace=True)
     rows.columns = rows.columns.str.strip()
     keys = ["Time_Iter", "Inner_Iter", "CL", "CD", "CMz", *FLOW]
+    if model == "lm":
+        keys.extend(LM_RESIDUALS)
+    elif model != "sst" or any(col in rows for col in LM_RESIDUALS):
+        raise ValueError("Unexpected model or LM residuals in SST history")
     if not rows.columns.is_unique or not set(keys).issubset(rows.columns):
         raise ValueError("Missing or duplicate SU2 history fields")
     rows = rows.apply(pd.to_numeric)
@@ -34,6 +39,9 @@ def parse_history(csv_path, dt, steps):
 
     last = rows.loc[np.r_[start[1:], True], keys].reset_index(drop=True)
     # SU2 numbers its first completed step zero.
+    if model == "lm":
+        for k, col in enumerate(LM_RESIDUALS, start=1):
+            last[f"lm_{k}_log_drop"] = rows.loc[start, col].to_numpy() - last[col]
     last.insert(2, "time", (last.Time_Iter + 1) * dt)
     last["max_log_rms_flow"] = last[FLOW].max(axis=1)
     return last
@@ -166,7 +174,7 @@ def onset_report(records):
     low, high = records[:split], records[split:]
     lines = [
         "- The two quarter-degree windows leave 15° to 16° unsampled between endpoints.",
-        _lift_report(low),
+        _lift_report(low, scope=" from 13° to 15°"),
     ]
     if any(r["dominant_st"] is not None for r in low):
         lines.append(_wake_report(low))
@@ -174,11 +182,11 @@ def onset_report(records):
     return lines
 
 
-def _lift_report(records):
+def _lift_report(records, scope=""):
     peak = max(r["cl_mean"] for r in records)
     maxima = [i for i, r in enumerate(records) if r["cl_mean"] == peak]
     where = ", ".join(f"{records[i]['angle']}°" for i in maxima)
-    lift = f"- The highest sampled mean CL is {peak:.5f} at {where}."
+    lift = f"- The highest sampled mean CL{scope} is {peak:.5f} at {where}."
     i = maxima[0]
     if len(maxima) == 1 and 0 < i < len(records) - 1:
         following = records[i + 1]

@@ -116,7 +116,9 @@ def _trace(fig, left, t, series, name, color, span):
     return update
 
 
-def render(out: Path, angle: float, x, y, omega, times, body, history) -> None:
+def render(
+    out: Path, angle: float, x, y, omega, times, body, history, *, model="sst"
+) -> None:
     """Write the measured post-startup frames, one snapshot per video frame."""
     times = np.asarray(times)
     if len(times) < 2 or not np.isfinite(times).all() or np.any(np.diff(times) <= 0):
@@ -146,7 +148,14 @@ def render(out: Path, angle: float, x, y, omega, times, body, history) -> None:
         color=INK,
         fontweight="bold",
     )
-    fig.text(0.031, 0.902, "Re 200,000     •     2D URANS", color=MUTED, fontsize=11)
+    label = "SST + LM" if model == "lm" else "SST"
+    fig.text(
+        0.031,
+        0.902,
+        f"Re 200,000    •    2D URANS    •    {label}",
+        color=MUTED,
+        fontsize=11,
+    )
     clock = fig.text(
         0.969,
         0.943,
@@ -179,17 +188,18 @@ def render(out: Path, angle: float, x, y, omega, times, body, history) -> None:
                     fig.savefig(out / "preview.png", dpi=100)
 
 
-def comparison_movie(root, angles=ANGLES):
+def comparison_movie(root, angles=ANGLES, *, model="sst"):
     """Arrange time-aligned vorticity panels with one shared scale and clock."""
+    label = "SST + LM" if model == "lm" else "SST"
     if tuple(angles) == QUARTER_ANGLES:
         lift, wake = QUARTER_WINDOWS
-        _comparison_panel(root, lift, "comparison-lift.mp4")
-        _comparison_panel(root, wake, "comparison-wake.mp4")
+        _comparison_panel(root, lift, "comparison-lift.mp4", label)
+        _comparison_panel(root, wake, "comparison-wake.mp4", label)
     else:
-        _comparison_panel(root, angles, "comparison.mp4")
+        _comparison_panel(root, angles, "comparison.mp4", label)
 
 
-def _comparison_panel(root, angles, filename):
+def _comparison_panel(root, angles, filename, label):
     import subprocess
 
     # The crops follow the 1280 x 720 layout in render(). Use only one copy
@@ -202,7 +212,7 @@ def _comparison_panel(root, angles, filename):
         "[timer]crop=204:82:1076:0[clock]",
         (
             f"[legend]pad=636:82:204:0:0x0d1725,drawtext=fontfile={font}:text=RC 596:fontsize=28:fontcolor=white:x=25:y=12,"
-            f"drawtext=fontfile={font}:text=Re 200\\,000:fontsize=18:fontcolor=0xadc1d4:x=25:y=50[title]"
+            f"drawtext=fontfile={font}:text=Re 200\\,000   {label}:fontsize=15:fontcolor=0xadc1d4:x=9:y=50[title]"
         ),
         "[title][clock]hstack[head]",
     ]

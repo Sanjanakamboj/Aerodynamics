@@ -16,15 +16,15 @@ from optimization.refine import RC596
 from . import DT, RE, STEPS, STRIDE, SUPPORTED_ANGLES
 
 
-def build_config(angle, steps=STEPS, dt=DT, stride=STRIDE):
+def build_config(angle, steps=STEPS, dt=DT, stride=STRIDE, *, model="sst"):
     if angle not in SUPPORTED_ANGLES or steps < 2 or not 0 < dt <= 0.05 or stride < 1:
         raise ValueError("Invalid unsteady case")
-    # Keep Phase 7's fully turbulent model, units and spatial methods.
+    # Reuse the steady model selection, units and spatial methods.
     # Replace its steady controls and velocity together, without relaxing
     # the steady workflow's limits on angle or its convergence criteria.
     cfg = dict(
         line.split("= ", 1)
-        for line in configuration(RE, 0, model="sst").splitlines()
+        for line in configuration(RE, 0, model=model).splitlines()
         if "= " in line
     )
     for key in (
@@ -56,6 +56,14 @@ def build_config(angle, steps=STEPS, dt=DT, stride=STRIDE):
         VOLUME_FILENAME="field",
         OUTPUT_WRT_FREQ=stride,
     )
+    if model == "lm":
+        # Give the two extra transport equations more pseudo-time iterations.
+        # The physical time step and the pressure/velocity targets stay fixed.
+        cfg.update(
+            INNER_ITER=80,
+            CONV_STARTITER=19,
+            VOLUME_OUTPUT="(COORDINATES, SOLUTION, INTERMITTENCY_EFF)",
+        )
     return "".join(f"{key}= {value}\n" for key, value in cfg.items())
 
 
@@ -150,13 +158,16 @@ def copy_mesh(grid, folder):
     return stats
 
 
-def solve(folder, angle, steps=STEPS, dt=DT, stride=STRIDE, *, grid):
+def solve(folder, angle, steps=STEPS, dt=DT, stride=STRIDE, *, grid, model="sst"):
     folder.mkdir(parents=True, exist_ok=False)
-    cfg = build_config(angle, steps, dt, stride)
+    cfg = build_config(angle, steps, dt, stride, model=model)
     (folder / "case.cfg").write_text(cfg)
     RC596.geometry().export_dat(folder / "RC596.dat")
     stats = copy_mesh(grid, folder)
-    print(f"Starting {angle} degrees, {stats}, {steps} physical steps", flush=True)
+    print(
+        f"Starting {model} at {angle} degrees, {stats}, {steps} physical steps",
+        flush=True,
+    )
     with (folder / "run.log").open("w") as log:
         subprocess.run(
             [
