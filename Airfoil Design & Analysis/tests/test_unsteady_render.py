@@ -8,7 +8,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from unsteady import QUARTER_ANGLES, STALL_ANGLES, SUPPORTED_ANGLES
+from unsteady import ONSET_ANGLES, QUARTER_ANGLES, STALL_ANGLES, SUPPORTED_ANGLES
 from unsteady.render import comparison_movie, render
 
 
@@ -37,6 +37,22 @@ def test_frame_times(tmp_path):
         render(tmp_path, 20, x, y, wake, times[::-1], body, history)
     with pytest.raises(ValueError, match="axes"):
         render(tmp_path, 20, x, y, wake[:-1], times, body, history)
+
+
+def test_onset_panels(tmp_path, monkeypatch):
+    calls = []
+
+    def record(root, angles, name, label):
+        calls.append((angles, name, label))
+
+    monkeypatch.setattr("unsteady.render._comparison_panel", record)
+    comparison_movie(tmp_path, ONSET_ANGLES, model="lm")
+    assert [a for angles, _, _ in calls for a in angles] == list(ONSET_ANGLES)
+    assert [(len(group), name, label) for group, name, label in calls] == [
+        (9, "comparison-1.mp4", "SST + LM"),
+        (6, "comparison-2.mp4", "SST + LM"),
+        (6, "comparison-3.mp4", "SST + LM"),
+    ]
 
 
 def test_movie(tmp_path):
@@ -86,6 +102,11 @@ def test_movie(tmp_path):
     _check_panels(
         ffmpeg, tmp_path / "comparison-wake.mp4", len(sample[3]), rows=5, cols=1
     )
+    comparison_movie(tmp_path, ONSET_ANGLES, model="lm")
+    for i, rows in enumerate((3, 2, 2), 1):
+        _check_panels(
+            ffmpeg, tmp_path / f"comparison-{i}.mp4", len(sample[3]), rows=rows, cols=3
+        )
 
 
 def _check_panels(ffmpeg, film, count, rows, cols):

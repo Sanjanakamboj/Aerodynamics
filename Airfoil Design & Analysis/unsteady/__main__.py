@@ -14,6 +14,7 @@ from cfd import digest
 from . import (
     ANGLES,
     DT,
+    ONSET_ANGLES,
     QUARTER_ANGLES,
     RE,
     STALL_ANGLES,
@@ -153,7 +154,7 @@ def summary(root, angles=ANGLES, *, model="sst"):
         lines.append(
             f"| {r['angle']}° | {r['cl_mean']:.5f} | {r['cd_mean']:.5f} | {r['cl_std']:.5f} | {r['fraction_meeting_target']:.1%} | {label} | {r['diagnosis']} |"
         )
-    if angles in (STALL_ANGLES, QUARTER_ANGLES):
+    if angles in (STALL_ANGLES, QUARTER_ANGLES, ONSET_ANGLES):
         lines.extend(["", *onset_report(records)])
     if model == "lm":
         lines.extend(
@@ -214,7 +215,10 @@ def main():
         "--sweep",
         choices=SWEEPS,
         default="overview",
-        help="Choose overview, stall (12° to 20° by 1°), or quarter (13° to 15° and 16° to 17° by 0.25°)",
+        help=(
+            "Choose overview, stall (12° to 20° by 1°), quarter (13° to 15° and "
+            "16° to 17° by 0.25°), or onset (8° to 13° by 0.25°)"
+        ),
     )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(

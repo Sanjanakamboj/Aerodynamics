@@ -6,6 +6,7 @@ import pytest
 from unsteady import (
     ANGLES,
     DT,
+    ONSET_ANGLES,
     QUARTER_ANGLES,
     RE,
     STALL_ANGLES,
@@ -102,7 +103,7 @@ def test_wake_mesh(tmp_path):
     assert stats["triangles"] > 30000 and stats["quads"] > 5000
 
 
-@pytest.mark.parametrize("angles", [ANGLES, STALL_ANGLES, QUARTER_ANGLES])
+@pytest.mark.parametrize("angles", [ANGLES, STALL_ANGLES, QUARTER_ANGLES, ONSET_ANGLES])
 def test_comparison_requires_all_verified_sections(tmp_path, angles):
     import json
 
@@ -154,6 +155,7 @@ def test_sweep_plan(monkeypatch, capsys):
     for args, expected in [
         ([], [4, 8, 12, 16, 20]),
         (["--sweep", "stall"], list(range(12, 21))),
+        (["--sweep", "onset", "--model", "lm"], [f"{8 + i / 4:g}" for i in range(21)]),
         (
             ["--sweep", "quarter"],
             [
@@ -183,6 +185,9 @@ def test_sweep_plan(monkeypatch, capsys):
         ["--angle", "13"],
         ["--sweep", "stall", "--angle", "8"],
         ["--sweep", "other", "--plan"],
+        ["--sweep", "onset", "--angle", "13.25"],
+        ["--sweep", "onset", "--angle", "8.125"],
+        ["--sweep", "onset", "--angle", "7.75"],
         ["--sweep", "quarter", "--angle", "12"],
         ["--sweep", "stall", "--angle", "13.25"],
         ["--sweep", "quarter", "--angle", "15.5"],
@@ -191,6 +196,27 @@ def test_sweep_plan(monkeypatch, capsys):
         monkeypatch.setattr("sys.argv", ["unsteady", *args])
         with pytest.raises(SystemExit, match="2"):
             main()
+
+
+def test_continuous_onset_window():
+    from unsteady.analysis import onset_report
+
+    rows = [
+        {
+            "angle": a,
+            "cl_mean": 1.2 - 0.1 * abs(a - 11.75),
+            "dominant_st": 1.75 if a >= 10.5 else None,
+            "diagnosis": "ok",
+        }
+        for a in ONSET_ANGLES
+    ]
+    lift, wake = onset_report(rows)
+    assert "11.75°" in lift and "12°" in lift
+    assert "first shared persistent peak occurs at 10.5°" in wake and "10.25°" in wake
+    with pytest.raises(ValueError):
+        onset_report(rows[:5] + rows[6:])
+    rows[0]["dominant_st"] = 2.0
+    assert "already present at 8°" in onset_report(rows)[1]
 
 
 def test_separate_lift_turnover_and_wake_onset():

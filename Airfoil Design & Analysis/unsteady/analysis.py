@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 from scipy.signal import detrend
 
-from . import QUARTER_ANGLES, QUARTER_WINDOWS, STALL_ANGLES
+from . import ONSET_ANGLES, QUARTER_ANGLES, QUARTER_WINDOWS, STALL_ANGLES
 from .transition import LM_RESIDUALS
 
 UNRELIABLE = "Inconclusive inner convergence"
@@ -154,8 +154,8 @@ def analyze(history, wake):
 def onset_report(records):
     """Report discrete observations only for a complete, reliable fine sweep."""
     angles = tuple(r["angle"] for r in records)
-    if angles not in (STALL_ANGLES, QUARTER_ANGLES):
-        raise ValueError("Expected a complete stall or quarter sweep in order")
+    if angles not in (STALL_ANGLES, QUARTER_ANGLES, ONSET_ANGLES):
+        raise ValueError("Expected a complete stall, quarter or onset sweep in order")
     for row in records:
         st = row["dominant_st"]
         if not np.isfinite(row["cl_mean"]) or (
@@ -168,7 +168,7 @@ def onset_report(records):
             f"- Onset estimates withheld due to poor inner convergence at {', '.join(bad)}."
         ]
 
-    if angles == STALL_ANGLES:
+    if angles in (STALL_ANGLES, ONSET_ANGLES):
         return [_lift_report(records), _wake_report(records)]
     split = len(QUARTER_WINDOWS[0])
     low, high = records[:split], records[split:]
